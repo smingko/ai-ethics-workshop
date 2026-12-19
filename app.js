@@ -163,6 +163,8 @@
     showToast("已送出至互動牆（單機展示模式）");
   }
 
+  const IS_HOST = new URLSearchParams(window.location.search).get("host") === "1";
+
   function updateSyncMeta() {
     const btn = document.getElementById("syncStatusBtn");
     const txt = document.getElementById("syncStatusText");
@@ -171,12 +173,16 @@
 
     if ((config.mode === "gas" || config.mode === "firebase") && config.endpoint) {
       btn.className = "pill-btn status-live";
-      txt.textContent = config.mode === "gas" ? "即時同步中（GAS）" : "即時同步中（Firebase）";
+      txt.textContent = IS_HOST
+        ? (config.mode === "gas" ? "即時同步中（GAS）" : "即時同步中（Firebase）")
+        : "即時同步中";
       meta.textContent = `場次：${config.roomId}｜上次更新：${nowStr}`;
     } else {
       btn.className = "pill-btn status-demo";
       txt.textContent = "單機展示模式";
-      meta.textContent = "目前為單機展示模式（點右上「講師設定」可切換全場多人即時同步）";
+      meta.textContent = IS_HOST
+        ? "目前為單機展示模式（點右上「講師設定」可切換全場多人即時同步）"
+        : "目前為單機體驗模式";
     }
   }
 
@@ -671,18 +677,29 @@
       }
     });
 
-    // 講師設定彈窗
+    // 講師模式控制（一般學員網址隱藏投影牆與講師設定，僅 ?host=1 顯示）
     const modal = document.getElementById("settingsModal");
-    const openModal = () => {
-      document.getElementById("cfgMode").value = config.mode;
-      document.getElementById("cfgEndpoint").value = config.endpoint || "";
-      document.getElementById("cfgRoomId").value = config.roomId || "ai-ethics-20261220";
-      modal.classList.remove("hidden");
-    };
-    document.getElementById("openSettingsBtn").addEventListener("click", openModal);
-    document.getElementById("syncStatusBtn").addEventListener("click", openModal);
-    document.getElementById("closeSettingsBtn").addEventListener("click", () => modal.classList.add("hidden"));
-    modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.add("hidden"); });
+    const openSettingsBtn = document.getElementById("openSettingsBtn");
+    const syncStatusBtn = document.getElementById("syncStatusBtn");
+
+    if (!IS_HOST) {
+      presBtn.style.display = "none";
+      openSettingsBtn.style.display = "none";
+      syncStatusBtn.style.cursor = "default";
+      syncStatusBtn.setAttribute("aria-disabled", "true");
+      syncStatusBtn.title = "全場即時同步連線狀態";
+    } else {
+      const openModal = () => {
+        document.getElementById("cfgMode").value = config.mode;
+        document.getElementById("cfgEndpoint").value = config.endpoint || "";
+        document.getElementById("cfgRoomId").value = config.roomId || "ai-ethics-20261220";
+        modal.classList.remove("hidden");
+      };
+      openSettingsBtn.addEventListener("click", openModal);
+      syncStatusBtn.addEventListener("click", openModal);
+      document.getElementById("closeSettingsBtn").addEventListener("click", () => modal.classList.add("hidden"));
+      modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.add("hidden"); });
+    }
 
     document.getElementById("formSettings").addEventListener("submit", (e) => {
       e.preventDefault();
