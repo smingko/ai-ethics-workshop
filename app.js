@@ -604,36 +604,62 @@
 
     const { topic, ranked, totalCount } = getActiveWordCloudData();
     if (headEl) headEl.textContent = topic;
-    if (statsEl) statsEl.textContent = `${totalCount} 則詞彙（${ranked.length} 種）`;
+    if (statsEl) statsEl.textContent = `${totalCount} 則`;
+    if (rankEl) rankEl.innerHTML = "";
 
     if (!ranked.length) {
       stage.innerHTML = `<div class="empty-hint">等待大家送出第一個關鍵字……</div>`;
-      if (rankEl) rankEl.innerHTML = "";
       return;
     }
 
+    // 仿 Slido / Mentimeter 螺旋聚落式文字雲：無任何數字標示，純粹以字體大小呈現權重
+    const W = Math.max(stage.clientWidth || 720, 560);
+    const H = document.body.classList.contains("presenter-mode") ? 460 : 340;
+    const cx = W / 2;
+    const cy = H / 2;
     const maxC = ranked[0][1];
     const minC = ranked[ranked.length - 1][1];
-    // 交錯排序讓最大詞落在視覺中心，視覺更有雲朵感
-    const visualOrder = [];
-    ranked.forEach((entry, idx) => {
-      if (idx % 2 === 0) visualOrder.push(entry);
-      else visualOrder.unshift(entry);
-    });
 
-    stage.innerHTML = visualOrder.map(([word, count], idx) => {
-      const ratio = maxC === minC ? 0.65 : (count - minC) / (maxC - minC);
-      const fontSize = Math.round(18 + ratio * 38); // 18px ~ 56px
-      const color = WC_COLORS[(word.charCodeAt(0) + idx) % WC_COLORS.length];
-      const deg = ((word.length + idx) % 3 === 0) ? -4 : (((word.length + idx) % 3 === 1) ? 3 : 0);
-      return `<span class="wc-word" style="font-size:${fontSize}px;color:${color};transform:rotate(${deg}deg)" title="「${escapeHtml(word)}」出現 ${count} 次">${escapeHtml(word)}<span class="wc-cnt">×${count}</span></span>`;
+    const measureCanvas = document.createElement("canvas");
+    const mctx = measureCanvas.getContext("2d");
+    const placed = [];
+
+    const nodes = ranked.slice(0, 60).map(([word, count], idx) => {
+      const ratio = maxC === minC ? 0.72 : (count - minC) / (maxC - minC);
+      const fontSize = Math.round(18 + Math.pow(ratio, 0.85) * 52); // 18px ~ 70px 明顯權重對比
+      const weight = ratio >= 0.5 ? 800 : 700;
+      const vertical = idx > 4 && idx % 5 === 0 && word.length <= 4;
+      mctx.font = `${weight} ${fontSize}px 'Microsoft JhengHei', 'Noto Sans TC', sans-serif`;
+      const textW = mctx.measureText(word).width;
+      const boxW = (vertical ? fontSize * 1.15 : textW) + 12;
+      const boxH = (vertical ? textW : fontSize * 1.15) + 8;
+
+      let px = cx;
+      let py = cy;
+      let found = false;
+      for (let t = 0; t < 700; t++) {
+        const angle = t * 0.28;
+        const rx = 5.2 * angle * (W / H) * 0.68;
+        const ry = 5.2 * angle * 0.62;
+        const tx = cx + Math.cos(angle) * rx;
+        const ty = cy + Math.sin(angle) * ry;
+        if (tx - boxW / 2 < 10 || tx + boxW / 2 > W - 10 || ty - boxH / 2 < 10 || ty + boxH / 2 > H - 10) continue;
+        const hit = placed.some(b => Math.abs(tx - b.x) < (boxW + b.w) / 2 && Math.abs(ty - b.y) < (boxH + b.h) / 2);
+        if (!hit) {
+          px = tx;
+          py = ty;
+          found = true;
+          break;
+        }
+      }
+      if (!found) return "";
+      placed.push({ x: px, y: py, w: boxW, h: boxH });
+      const color = WC_COLORS[(word.charCodeAt(0) + idx * 3) % WC_COLORS.length];
+      const rot = vertical ? "rotate(-90deg)" : "rotate(0deg)";
+      return `<span class="wc-abs-word" style="left:${px.toFixed(1)}px;top:${py.toFixed(1)}px;font-size:${fontSize}px;font-weight:${weight};color:${color};transform:translate(-50%,-50%) ${rot}" title="${escapeHtml(word)}">${escapeHtml(word)}</span>`;
     }).join("");
 
-    if (rankEl) {
-      rankEl.innerHTML = ranked.slice(0, 8).map(([w, c], i) =>
-        `<span class="wc-rank-chip">#${i + 1} ${escapeHtml(w)}（${c}）</span>`
-      ).join("");
-    }
+    stage.innerHTML = `<div class="wc-cloud-canvas" style="width:${W}px;height:${H}px">${nodes}</div>`;
   }
 
   function exportWordCloudPng() {
@@ -660,35 +686,35 @@
     const cx = canvas.width / 2;
     const cy = canvas.height / 2 + 30;
 
-    ranked.slice(0, 50).forEach(([word, count], idx) => {
-      const ratio = maxC === minC ? 0.65 : (count - minC) / (maxC - minC);
-      const sz = Math.round(28 + ratio * 64);
+    ranked.slice(0, 60).forEach(([word, count], idx) => {
+      const ratio = maxC === minC ? 0.72 : (count - minC) / (maxC - minC);
+      const sz = Math.round(28 + Math.pow(ratio, 0.85) * 76);
       ctx.font = `800 ${sz}px 'Microsoft JhengHei', sans-serif`;
-      const label = count > 1 ? `${word} ×${count}` : word;
-      const w = ctx.measureText(label).width + 24;
-      const h = sz + 18;
-      let px = cx, py = cy;
-      for (let t = 0; t < 420; t++) {
-        const angle = t * 0.35;
-        const rx = 18 * angle * 1.45;
-        const ry = 18 * angle * 0.85;
+      const w = ctx.measureText(word).width + 20;
+      const h = sz * 1.18 + 12;
+      let px = cx, py = cy, ok = false;
+      for (let t = 0; t < 650; t++) {
+        const angle = t * 0.28;
+        const rx = 12 * angle * 1.35;
+        const ry = 12 * angle * 0.82;
         const tx = cx + Math.cos(angle) * rx;
         const ty = cy + Math.sin(angle) * ry;
         if (tx - w / 2 < 40 || tx + w / 2 > canvas.width - 40 || ty - h / 2 < 110 || ty + h / 2 > canvas.height - 40) continue;
         const overlap = placed.some(b => Math.abs(tx - b.x) < (w + b.w) / 2 && Math.abs(ty - b.y) < (h + b.h) / 2);
-        if (!overlap) { px = tx; py = ty; break; }
+        if (!overlap) { px = tx; py = ty; ok = true; break; }
       }
+      if (!ok) return;
       placed.push({ x: px, y: py, w, h });
-      ctx.fillStyle = WC_COLORS[(word.charCodeAt(0) + idx) % WC_COLORS.length];
+      ctx.fillStyle = WC_COLORS[(word.charCodeAt(0) + idx * 3) % WC_COLORS.length];
       ctx.textBaseline = "middle";
-      ctx.fillText(label, px, py);
+      ctx.fillText(word, px, py);
     });
 
     const a = document.createElement("a");
     a.href = canvas.toDataURL("image/png");
     a.download = `即時文字雲_${config.roomId}_${Date.now()}.png`;
     a.click();
-    showToast("已下載高解析文字雲圖片（PNG）！");
+    showToast("已下載文字雲圖片（PNG）！");
   }
 
   // ==================== 獨立模組：即時便利貼牆（含雲端封存與歷史叫出） ====================
