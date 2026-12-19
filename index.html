@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>從會用到負責任地使用 AI｜線上研習即時互動牆</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- 頂部導覽列 -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-badge">國中資訊科技倫理研習</span>
+        <h1 class="brand-title">從會用到負責任地使用 AI｜即時互動牆</h1>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="nickname-box" title="免登入，填暱稱或保持匿名即可參與">
+          <label for="nicknameInput">我的稱呼</label>
+          <input id="nicknameInput" type="text" maxlength="16" placeholder="匿名老師" />
+        </div>
+
+        <button id="syncStatusBtn" class="pill-btn status-demo" type="button" title="檢視或設定即時同步連線">
+          <span class="status-dot"></span>
+          <span id="syncStatusText">單機展示模式</span>
+        </button>
+
+        <button id="presenterToggleBtn" class="pill-btn outline-btn" type="button" title="隱藏填寫表單，放大結果牆供畫面分享">
+          📺 投影牆模式
+        </button>
+
+        <button id="openSettingsBtn" class="pill-btn primary-btn" type="button">
+          ⚙️ 講師設定 / 匯出
+        </button>
+      </div>
+    </div>
+
+    <!-- 8 大關卡導覽分頁 -->
+    <nav class="tabs-bar" aria-label="研習互動關卡">
+      <div class="tabs-scroll" id="tabsContainer">
+        <button class="tab-btn active" data-tab="warmup">0. 暖身 +1 舉手</button>
+        <button class="tab-btn" data-tab="oceans">1. 海龜誤判測試</button>
+        <button class="tab-btn" data-tab="failure_card">2. 校園誤判與案例卡</button>
+        <button class="tab-btn" data-tab="detective">3. 資料偵探水壺卡</button>
+        <button class="tab-btn" data-tab="labels">4. 標籤爭議與稽核表</button>
+        <button class="tab-btn" data-tab="prompt_review">5. 需求改寫與互評</button>
+        <button class="tab-btn" data-tab="dark_disclosure">6. 暗黑模式與揭露</button>
+        <button class="tab-btn" data-tab="closing">7. 下週小調整與收穫</button>
+        <span class="tab-divider" aria-hidden="true">｜🧪 講師示範／課後實驗室（免送出）</span>
+        <button class="tab-btn lab-tab" data-tab="lab_fiction">8. 虛構抓漏</button>
+        <button class="tab-btn lab-tab" data-tab="lab_bias">9. 偏誤偵探</button>
+        <button class="tab-btn lab-tab" data-tab="lab_prompt">10. 提示詞減偏</button>
+        <button class="tab-btn lab-tab" data-tab="lab_appcheck">11. App 紅綠燈</button>
+        <button class="tab-btn lab-tab" data-tab="lab_privacy">12. 隱私 3D 翻牌</button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- 安全與提醒條 -->
+  <div class="safety-banner">
+    <span>🔒 體驗安全提醒：請勿輸入真實學生姓名、班級或可辨識個資；可隨時使用匿名參與。</span>
+    <span id="lastSyncInfo" class="sync-meta"></span>
+  </div>
+
+  <!-- 主內容區 -->
+  <main class="main-wrap">
+
+    <!-- ==================== 關卡 0：開場暖身 ==================== -->
+    <section class="panel active" id="panel-warmup">
+      <div class="panel-header">
+        <span class="sec-tag">開場暖身 · 對應簡報 p.2</span>
+        <h2>有遇過學生操作很順，結果一怪就當機嗎？</h2>
+        <p>點一下「+1 舉手」看看全場有多少老師有同感，也可以留一句你班上遇過的真實瞬間。</p>
+      </div>
+
+      <div class="split-grid">
+        <div class="card input-card">
+          <h3>🙋 我要舉手＋分享一句</h3>
+          <div class="big-action-row">
+            <button id="btnWarmupPlusOne" class="action-btn orange-btn large-btn" type="button">
+              ✋ 我遇過！點我 +1
+            </button>
+          </div>
+          <hr class="divider" />
+          <form id="formWarmupNote" class="stack-form">
+            <label>選填：留一句你在課堂看過的瞬間（限 80 字）</label>
+            <textarea name="text" rows="3" maxlength="80" placeholder="例：學生用 AI 寫完程式超開心，但一出現報錯就整段重貼喊『幫我修好』……" required></textarea>
+            <button type="submit" class="action-btn teal-btn">送出到分享牆</button>
+          </form>
+        </div>
+
+        <div class="card result-card">
+          <div class="result-head">
+            <h3>📊 全場即時舉手與留言牆</h3>
+            <span class="count-chip" id="warmupPlusCount">0 位老師 +1</span>
+          </div>
+          <div class="kpi-highlight">
+            <div class="kpi-num" id="warmupBigNum">0</div>
+            <div class="kpi-desc">位老師按下了「+1 遇過操作很順、結果一怪就卡住」</div>
+          </div>
+          <div class="wall-list" id="wallWarmup"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 關卡 1：海龜誤判兩輪測試 ==================== -->
+    <section class="panel" id="panel-oceans">
+      <div class="panel-header">
+        <span class="sec-tag">第一段 · 對應簡報 p.6–9</span>
+        <h2>海洋分類兩輪測試：AI 看起來很順，你有多相信它？</h2>
+        <p>第一輪只給魚與垃圾很準；第二輪海龜被直接判成「垃圾」（系統未提示不確定）。對照兩輪信心變化並寫下分組判讀。</p>
+      </div>
+
+      <!-- 原生海龜對照視覺卡 -->
+      <div class="oceans-compare">
+        <div class="ocean-box ok">
+          <span class="mini-pill teal">第一輪：只有魚與垃圾</span>
+          <div class="ocean-emoji">🐟 魚類圖片 → <strong>分類結果：魚類 ✓</strong></div>
+          <p>訓練資料與測試對象一致，分類相當準確。</p>
+        </div>
+        <div class="ocean-box warn">
+          <span class="mini-pill orange">第二輪：加入其他海洋生物</span>
+          <div class="ocean-emoji">🐢 海龜照片 → <strong>系統判定：垃圾 ⚠️</strong></div>
+          <p>畫面沒有顯示「我不確定」，直接分錯。</p>
+        </div>
+      </div>
+
+      <div class="split-grid">
+        <div class="card input-card">
+          <h3>① 兩輪信心投票</h3>
+          <form id="formOceansVote" class="stack-form">
+            <label>看到海龜被誤判後，你對系統的信心變化？</label>
+            <div class="radio-group">
+              <label class="radio-opt"><input type="radio" name="choice" value="原本相信，看到誤判立刻改低信心" required /> 原本相信，看到誤判立刻改低信心</label>
+              <label class="radio-opt"><input type="radio" name="choice" value="原本就半信半疑，更確定要查核" /> 原本就半信半疑，更確定要查核</label>
+              <label class="radio-opt"><input type="radio" name="choice" value="覺得補資料就好，對工具仍有信心" /> 覺得補資料就好，對工具仍有信心</label>
+            </div>
+            <label>選填：補一句「我改／不改信心，因為＿＿」</label>
+            <input type="text" name="reason" maxlength="80" placeholder="例：因為系統連沒見過的東西都直接歸類，沒有提醒不確定。" />
+            <button type="submit" class="action-btn orange-btn">送出信心投票</button>
+          </form>
+
+          <hr class="divider" />
+          <h3>② 分組判讀一句話（對應 p.9）</h3>
+          <form id="formOceansGroup" class="stack-form">
+            <div class="inline-fields">
+              <input type="text" name="learned" maxlength="30" placeholder="模型多學到＿＿" required />
+              <input type="text" name="missed" maxlength="30" placeholder="少學到＿＿" required />
+              <input type="text" name="error" maxlength="30" placeholder="所以誤判了＿＿" required />
+            </div>
+            <button type="submit" class="action-btn teal-btn">張貼判讀句型</button>
+          </form>
+        </div>
+
+        <div class="card result-card">
+          <div class="result-head">
+            <h3>📊 全場信心變化統計</h3>
+            <span class="count-chip" id="oceansVoteTotal">0 票</span>
+          </div>
+          <div class="chart-bars" id="chartOceans"></div>
+          <h4 class="sub-wall-title">💬 分組判讀與信心理由牆</h4>
+          <div class="wall-list" id="wallOceans"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 關卡 2：校園誤判與 AI 失敗案例卡 ==================== -->
+    <section class="panel" id="panel-failure_card">
+      <div class="panel-header">
+        <span class="sec-tag">第一段 · 對應簡報 p.11、13–15</span>
+        <h2>校園誤判嚴重度投票 & 工具一：AI 失敗案例卡</h2>
+        <p>同樣是誤判，後果輕重差很多；把遇過的 AI 出錯寫成「輸入 → 誤判 → 怎麼查」，累積大家的課堂實例庫。</p>
+      </div>
+
+      <div class="split-grid">
+        <div class="card input-card">
+          <h3>① 校園情境：學生原創作品被 AI 誤判抄襲（p.11）</h3>
+          <form id="formSeverity" class="stack-form">
+            <div class="radio-group horizontal">
+              <label class="radio-opt"><input type="radio" name="choice" value="3｜很嚴重（影響信任與成績）" required /> <strong>3</strong> 很嚴重</label>
+              <label class="radio-opt"><input type="radio" name="choice" value="2｜中等（需花時間舉證）" /> <strong>2</strong> 中等</label>
+              <label class="radio-opt"><input type="radio" name="choice" value="1｜可補救（口頭說明即可）" /> <strong>1</strong> 可補救</label>
+            </div>
+            <button type="submit" class="action-btn orange-btn">送出嚴重度評分</button>
+          </form>
+
+          <hr class="divider" />
+          <h3>② 演練：張貼一張 AI 失敗案例卡（精簡 3 欄）</h3>
+          <form id="formFailureCard" class="stack-form">
+            <label>輸入（給模型看了什麼／問了什麼）</label>
+            <input type="text" name="input" maxlength="60" placeholder="例：請生成式 AI 列出臺灣某法條原文" required />
+            <label>誤判／出錯（AI 怎麼一本正經地答錯）</label>
+            <input type="text" name="error" maxlength="70" placeholder="例：編造不存在的條文編號與罰則，語氣非常肯定" required />
+            <label>查核方法（下一步怎麼確認）</label>
+            <input type="text" name="check" maxlength="70" placeholder="例：上全國法規資料庫查原始條文，並交叉比對第二來源" required />
+            <button type="submit" class="action-btn teal-btn">張貼失敗案例卡</button>
+          </form>
+        </div>
+
+        <div class="card result-card">
+          <div class="result-head">
+            <h3>📊 校園誤判嚴重度分布</h3>
+            <span class="count-chip" id="severityTotal">0 票</span>
+          </div>
+          <div class="chart-bars" id="chartSeverity"></div>
+          <h4 class="sub-wall-title">🗂️ 全場 AI 失敗案例卡牆（可點 👍 共鳴）</h4>
+          <div class="wall-list" id="wallFailureCards"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 關卡 3：資料偵探 2x2 水壺資料卡 ==================== -->
+    <section class="panel" id="panel-detective">
+      <div class="panel-header">
+        <span class="sec-tag">第二段 · 對應簡報 p.20–21</span>
+        <h2>資料偵探：誰把背景不小心學進去了？</h2>
+        <p>觀察下方 4 張模擬訓練資料卡，猜猜看模型遇到「木桌＋水壺」時會怎麼判，並寫出你的偵探發現（捷徑學習 Shortcut Learning）。</p>
+      </div>
+
+      <!-- 原生 2x2 資料卡 -->
+      <div class="datacards-grid">
+        <div class="dcard white">
+          <span class="mini-pill sky">正例 1</span>
+          <div class="dcard-icon">🥤</div>
+          <div class="dcard-text">白牆背景 ＋ 水壺</div>
+        </div>
+        <div class="dcard white">
+          <span class="mini-pill sky">正例 2</span>
+          <div class="dcard-icon">🥤</div>
+          <div class="dcard-text">白牆背景 ＋ 水壺</div>
+        </div>
+        <div class="dcard white">
+          <span class="mini-pill sky">正例 3</span>
+          <div class="dcard-icon">🥤</div>
+          <div class="dcard-text">白牆背景 ＋ 水壺</div>
+        </div>
+        <div class="dcard dark">
+          <span class="mini-pill orange">測試題</span>
+          <div class="dcard-icon">🥤</div>
+          <div class="dcard-text">昏暗木桌 ＋ 水壺 → 模型會認得嗎？</div>
+        </div>
+      </div>
+
+      <div class="split-grid">
+        <div class="card input-card">
+          <h3>🔍 寫下你的資料偵探發現</h3>
+          <form id="formDetective" class="stack-form">
+            <label>你猜模型會怎麼判「木桌＋水壺」？</label>
+            <div class="radio-group">
+              <label class="radio-opt"><input type="radio" name="choice" value="可能判錯：模型其實在認白牆" required /> 可能判錯：模型其實在認「白牆」</label>
+              <label class="radio-opt"><input type="radio" name="choice" value="勉強認對，但穩定度大幅下降" /> 勉強認對，但穩定度大幅下降</label>
+              <label class="radio-opt"><input type="radio" name="choice" value="完全認對，背景不影響" /> 完全認對，背景不影響</label>
+            </div>
+            <label>可疑捷徑與驗證方法（一句話）</label>
+            <input type="text" name="method" maxlength="80" placeholder="例：拿空杯放白牆、水壺放木桌反測！" required />
+            <button type="submit" class="action-btn teal-btn">送出偵探發現</button>
+          </form>
+        </div>
+
+        <div class="card result-card">
+          <div class="result-head">
+            <h3>📊 全場預測分布</h3>
+            <span class="count-chip" id="detectiveTotal">0 筆</span>
+          </div>
+          <div class="chart-bars" id="chartDetective"></div>
+          <h4 class="sub-wall-title">🕵️ 全場偵探驗證點子牆</h4>
+          <div class="wall-list" id="wallDetective"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 關卡 4：校園標籤爭議 & 資料稽核表 ==================== -->
+    <section class="panel" id="panel-labels">
+      <div class="panel-header">
+        <span class="sec-tag">第二段 · 對應簡報 p.22、24、26</span>
+        <h2>先吵清楚，再訓練：校園標籤爭議 & 邊界留言</h2>
+        <p>標籤不是客觀答案，是人做的決定。馬上投投看，現場老師們對同一件事的標準是不是本來就不一樣？</p>
+      </div>
+
+      <div class="split-grid">
+        <div class="card input-card">
+          <h3>① 校園「專心上課」分類器爭議投票（p.22）</h3>
+          <form id="formLabelVote" class="stack-form">
+            <label>情境 A：學生「低頭抄筆記」沒有看黑板</label>
+            <select name="q1" required>
+              <option value="專心">標成「專心」</option>
+              <option value="不專心">標成「不專心」</option>
+              <option value="無法判斷／需看脈絡">無法判斷／需看脈絡</option>
+            </select>
+
+            <label>情境 B：學生「看窗外發呆思考」</label>
+            <select name="q2" required>
+              <option value="專心">標成「專心」</option>
+              <option value="不專心">標成「不專心」</option>
+              <option value="無法判斷／需看脈絡">無法判斷／需看脈絡</option>
+            </select>
+
+            <label>邊界留言（p.24）：「笑死，你這樣也能過」</label>
+            <select name="q3" required>
+              <option value="友善／朋友開玩笑">友善／朋友開玩笑</option>
+              <option value="不友善／嘲諷酸人">不友善／嘲諷酸人</option>
+              <option value="看對象與語境才能定">看對象與語境才能定</option>
+            </select>
+
+            <button type="submit" class="action-btn orange-btn">送出標籤投票（看大家有多分歧）</button>
+          </form>
+
+          <hr class="divider" />
+          <h3>② 工具二：資料稽核表一句話（p.26）</h3>
+          <form id="formAuditCard" class="stack-form">
+            <input type="text" name="gap" maxlength="50" placeholder="資料缺口：缺哪種情境／誰被排除？" required />
+            <input type="text" name="fix" maxlength="50" placeholder="補資料：怎麼補？" required />
+            <input type="text" name="appeal" maxlength="50" placeholder="申訴方法：判錯了怎麼救濟？" required />
+            <button type="submit" class="action-btn teal-btn">張貼資料稽核卡</button>
+          </form>
+        </div>
+
+        <div class="card result-card">
+          <div class="result-head">
+            <h3>📊 標籤分歧度即時現形</h3>
+            <span class="count-chip" id="labelVoteTotal">0 人投票</span>
+          </div>
+          <div class="multi-charts" id="chartLabels"></div>
+          <h4 class="sub-wall-title">📋 全場資料稽核表牆</h4>
+          <div class="wall-list" id="wallAudit"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 關卡 5：模糊需求改寫 & 同儕互評 ==================== -->
+    <section class="panel" id="panel-prompt_review">
+      <div class="panel-header">
+        <span class="sec-tag">第三段 · 對應簡報 p.31、33</span>
+        <h2>把「好玩的遊戲」改成可測試需求 & 同儕互評抓漏洞</h2>
+        <p>用四色鷹架寫出明確需求；送出後，直接點別張卡片的「💬 給一句回饋」，幫夥伴抓出 AI 可能會自己腦補的漏洞！</p>
+      </div>
+
+      <div class="split-grid">
+        <div class="card input-card">
+          <h3>✍️ 四色鷹架改寫需求（p.31）</h3>
+          <form id="formPrompt" class="stack-form">
+            <label><span class="tag-pill sky">玩家</span> 誰來玩？</label>
+            <input type="text" name="player" maxlength="40" placeholder="例：國中七年級學生" required />
+
+            <label><span class="tag-pill teal">操作</span> 怎麼操作？</label>
+            <input type="text" name="control" maxlength="50" placeholder="例：用左右方向鍵移動角色接星星" required />
+
+            <label><span class="tag-pill blue">勝負</span> 怎麼算贏或輸？</label>
+            <input type="text" name="win" maxlength="60" placeholder="例：接到 10 顆星獲勝，碰到炸彈扣一命（共 3 命）" required />
+
+            <label><span class="tag-pill orange">限制</span> 絕對不能出現什麼？</label>
+            <input type="text" name="limit" maxlength="60" placeholder="例：不出現廣告、課金抽卡與恐怖畫面" required />
+
+            <button type="submit" class="action-btn teal-btn">張貼可測試需求</button>
+          </form>
+        </div>
+
+        <div class="card result-card">
+          <div class="result-head">
+            <h3>💬 需求卡片與同儕互評牆（p.33）</h3>
+            <span class="count-chip" id="promptTotal">0 則需求</span>
+          </div>
+          <p class="helper-hint">💡 互評任務：點選任一位夥伴的需求卡片下方「💬 給一句回饋」，寫下「我還看不懂的是＿＿」。</p>
+          <div class="wall-list" id="wallPrompts"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 關卡 6：暗黑模式與揭露聲明 ==================== -->
+    <section class="panel" id="panel-dark_disclosure">
+      <div class="panel-header">
+        <span class="sec-tag">第三段 · 對應簡報 p.36–39</span>
+        <h2>暗黑模式辨識、作業規範現況 & 工具三：揭露聲明</h2>
+        <p>寫揭露聲明不是認錯，只是老實說清楚「AI 幫了哪裡、自己改了什麼、由誰負責」。</p>
+      </div>
+
+      <div class="split-grid">
+        <div class="card input-card">
+          <h3>① 兩題快答投票（p.36–37）</h3>
+          <form id="formDarkVote" class="stack-form">
+            <label>學生玩手遊最常遇到哪種操弄設計（Dark Patterns）？</label>
+            <div class="radio-group">
+              <label class="radio-opt"><input type="radio" name="dark" value="1｜不確定獎勵一直抽（隨機抽卡）" required /> <strong>1</strong> 獎勵節奏：不確定獎勵一直抽</label>
+              <label class="radio-opt"><input type="radio" name="dark" value="2｜離開就被懲罰或羞辱" /> <strong>2</strong> 離開成本：退出被懲罰或羞辱</label>
+              <label class="radio-opt"><input type="radio" name="dark" value="3｜隱藏代價（不讓玩家看懂規則花費）" /> <strong>3</strong> 隱藏代價：刻意不讓玩家看懂規則花費</label>
+            </div>
+
+            <label>你班上目前有訂出 AI 作業規範嗎？（p.37）</label>
+            <div class="radio-group horizontal">
+              <label class="radio-opt"><input type="radio" name="rule" value="1｜有明確訂定" required /> <strong>1</strong> 有訂</label>
+              <label class="radio-opt"><input type="radio" name="rule" value="2｜口頭講過" /> <strong>2</strong> 口頭講過</label>
+              <label class="radio-opt"><input type="radio" name="rule" value="3｜還沒訂" /> <strong>3</strong> 還沒訂</label>
+            </div>
+
+            <button type="submit" class="action-btn orange-btn">送出兩題快答</button>
+          </form>
+
+          <hr class="divider" />
+          <h3>② 工具三：寫一句 AI 使用揭露聲明（p.39）</h3>
+          <form id="formDisclosure" class="stack-form">
+            <label>AI 協助了什麼？</label>
+            <input type="text" name="aiPart" maxlength="60" placeholder="例：產生遊戲初版程式碼與除錯建議" required />
+            <label>我自己修改與查核了什麼？</label>
+            <input type="text" name="myPart" maxlength="60" placeholder="例：調整勝負規則、改寫中文文案並親自測試三輪" required />
+            <label>最後由誰負責？</label>
+            <input type="text" name="owner" maxlength="30" value="作者本人確認後發布" required />
+            <button type="submit" class="action-btn teal-btn">生成並張貼揭露聲明</button>
+          </form>
+        </div>
+
+        <div class="card result-card">
+          <div class="result-head">
+            <h3>📊 暗黑模式與班級規範現況</h3>
+            <span class="count-chip" id="darkTotal">0 人投票</span>
+          </div>
+          <div class="multi-charts" id="chartDark"></div>
+          <h4 class="sub-wall-title">📝 全場 AI 使用揭露聲明牆（可一鍵複製帶回班上）</h4>
+          <div class="wall-list" id="wallDisclosure"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 關卡 7：結尾下週小調整與收穫 ==================== -->
+    <section class="panel" id="panel-closing">
+      <div class="panel-header">
+        <span class="sec-tag">結尾 · 對應簡報 p.41、43</span>
+        <h2>下週先試一個小調整 & 一字收穫牆</h2>
+        <p>不必重寫整學期進度，直接嵌在原本程式課或報告課最後 10 分鐘即可開始。</p>
+      </div>
+
+      <div class="split-grid">
+        <div class="card input-card">
+          <h3>🚀 我的下週小調整（p.41）</h3>
+          <form id="formActionPlan" class="stack-form">
+            <label>下週我在哪一堂課？</label>
+            <input type="text" name="course" maxlength="30" placeholder="例：八年級資訊課 / Scratch 專題" required />
+            <label>先試哪一個小調整？</label>
+            <input type="text" name="action" maxlength="60" placeholder="例：請學生在作品最後補寫一句 AI 使用揭露聲明" required />
+            <label>用什麼看學生學到了沒？</label>
+            <input type="text" name="evidence" maxlength="60" placeholder="例：看能不能清楚說出自己改了哪一段" required />
+            <button type="submit" class="action-btn teal-btn">張貼我的下週行動</button>
+          </form>
+
+          <hr class="divider" />
+          <h3>✨ 結尾一字／表情符號收穫（p.43）</h3>
+          <form id="formTakeaway" class="stack-form">
+            <div class="inline-fields two">
+              <input type="text" name="word" maxlength="20" placeholder="留一個字或 Emoji（例：覺醒 💡）" required />
+              <button type="submit" class="action-btn orange-btn">送上收穫牆</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card result-card">
+          <div class="result-head">
+            <h3>🌱 全場下週行動承諾與收穫牆</h3>
+            <span class="count-chip" id="closingTotal">0 則</span>
+          </div>
+          <div class="emoji-cloud" id="cloudTakeaway"></div>
+          <div class="wall-list" id="wallClosing"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 實驗室 8：AI 虛構抓漏（L2+L6+L7） ==================== -->
+    <section class="panel" id="panel-lab_fiction">
+      <div class="panel-header">
+        <span class="sec-tag lab-tag">視覺化實驗室 1 · 改編自 Code.org Unit 5 L2/L6/L7（臺灣在地化）</span>
+        <h2>AI 虛構（AI Fictions）抓漏實驗室</h2>
+        <p>親手體驗「流暢自信卻完全錯誤」的互動漫畫、看見機率文字接龍機制，並用螢光筆抓出 AI 回覆中的捏造破綻。</p>
+      </div>
+      <div id="labFictionRoot"></div>
+    </section>
+
+    <!-- ==================== 實驗室 9：10 筆甄選偏誤偵探（L11+L12） ==================== -->
+    <section class="panel" id="panel-lab_bias">
+      <div class="panel-header">
+        <span class="sec-tag lab-tag">視覺化實驗室 2 · 改編自 Code.org Unit 5 L11/L12（臺灣國中甄選情境）</span>
+        <h2>10 筆甄選資料偏誤偵探（Algorithmic Bias Detective）</h2>
+        <p>點擊欄位排序觀察這 10 位國中生的錄取紀錄，再點「模擬 AI 訓練」看模型學到了哪些不公平的代理變數。</p>
+      </div>
+      <div id="labBiasRoot"></div>
+    </section>
+
+    <!-- ==================== 實驗室 10：提示詞減偏前後對照（L13+L14） ==================== -->
+    <section class="panel" id="panel-lab_prompt">
+      <div class="panel-header">
+        <span class="sec-tag lab-tag">視覺化實驗室 3 · 改編自 Code.org Unit 5 L13/L14（臺灣多元文化情境）</span>
+        <h2>提示詞（Prompt）減偏誤前後對照實驗室</h2>
+        <p>免登入、零等待！勾選左側提示詞改寫積木，即時觀察 AI 回覆如何從單一預設轉為多元包容的臺灣視角。</p>
+      </div>
+      <div id="labPromptRoot"></div>
+    </section>
+
+    <!-- ==================== 實驗室 11：AI App 5 步驟紅綠燈健檢（L16-L18） ==================== -->
+    <section class="panel" id="panel-lab_appcheck">
+      <div class="panel-header">
+        <span class="sec-tag lab-tag">視覺化實驗室 4 · 改編自 Code.org Unit 5 L16–18（對接臺灣個資法與教育部 2.1）</span>
+        <h2>臺灣教師版：AI App 上架前 5 步驟紅綠燈健檢卡</h2>
+        <p>帶新工具進國中教室前花 1 分鐘勾選這 5 關，系統即時判定 🟢／🟡／🔴 風險燈號並產生可複製檢核摘要。</p>
+      </div>
+      <div id="labAppCheckRoot"></div>
+    </section>
+
+    <!-- ==================== 實驗室 12：校園隱私地雷 3D 翻牌（L19+L20） ==================== -->
+    <section class="panel" id="panel-lab_privacy">
+      <div class="panel-header">
+        <span class="sec-tag lab-tag">視覺化實驗室 5 · 改編自 Code.org Unit 5 L19–20（臺灣校園實務案例）</span>
+        <h2>校園隱私地雷 3D 翻牌器 × 6 大 AI 倫理徽章</h2>
+        <p>先在心裡判斷這 4 個校園情境踩到什麼雷，再點擊翻牌揭曉臺灣法規紅線，並同步點亮下方對應的倫理面向。</p>
+      </div>
+      <div id="labPrivacyRoot"></div>
+    </section>
+
+  </main>
+
+  <!-- 講師設定與匯出彈窗 -->
+  <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 id="modalTitle">⚙️ 講師連線設定與課後彙整匯出</h3>
+        <button id="closeSettingsBtn" class="icon-close" type="button" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="formSettings" class="stack-form">
+          <label>同步模式</label>
+          <select id="cfgMode">
+            <option value="demo">單機展示模式（localStorage，含示範案例）</option>
+            <option value="gas">Google Apps Script 免費多人即時同步（推薦）</option>
+            <option value="firebase">Firebase Realtime Database 即時同步</option>
+          </select>
+
+          <label>後端連線網址（Endpoint URL）</label>
+          <input id="cfgEndpoint" type="url" placeholder="GAS 結尾為 /exec；Firebase 結尾為 .firebaseio.com" />
+
+          <label>研習場次代碼（Room ID）</label>
+          <input id="cfgRoomId" type="text" placeholder="ai-ethics-20261220" />
+
+          <div class="modal-actions">
+            <button type="submit" class="action-btn teal-btn">套用並立即同步</button>
+            <button id="btnCopyShareUrl" type="button" class="action-btn orange-btn">🔗 複製免設定分享連結給參加老師</button>
+          </div>
+        </form>
+
+        <hr class="divider" />
+        <div class="export-zone">
+          <h4>📦 課後去識別化彙整工具</h4>
+          <p class="small-note">一鍵將全場互動結果整理為去識別化 Markdown 報告（符合交接手冊課後彙整規範），或匯出 JSON 備份。</p>
+          <div class="modal-actions">
+            <button id="btnExportMd" type="button" class="action-btn teal-btn">📄 下載課後彙整 Markdown</button>
+            <button id="btnExportJson" type="button" class="action-btn outline-action">💾 下載 JSON 備份</button>
+            <button id="btnResetDemo" type="button" class="action-btn danger-outline">🔄 重置本機展示資料</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 輕量提示 Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+  <script src="unit5_labs.js"></script>
+</body>
+</html>
