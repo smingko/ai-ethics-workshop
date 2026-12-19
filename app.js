@@ -163,7 +163,16 @@
     showToast("已送出至互動牆（單機展示模式）");
   }
 
-  const IS_HOST = new URLSearchParams(window.location.search).get("host") === "1";
+  // 講師解鎖狀態（改用 sessionStorage + 熱鍵/連點密碼解鎖，網址列完全不留痕跡）
+  const SESSION_HOST_KEY = "ai_ethics_host_unlocked_v1";
+  const HOST_PASSCODE = String((window.WORKSHOP_CONFIG && window.WORKSHOP_CONFIG.hostPasscode) || "2026");
+  let isHostUnlocked = sessionStorage.getItem(SESSION_HOST_KEY) === "1";
+
+  // 若網址不小心帶了 ?host=1，立即從網址列抹除避免分享畫面曝光
+  if (window.location.search.includes("host=")) {
+    const cleanUrl = window.location.origin + window.location.pathname;
+    try { window.history.replaceState({}, "", cleanUrl); } catch (e) {}
+  }
 
   function updateSyncMeta() {
     const btn = document.getElementById("syncStatusBtn");
@@ -173,14 +182,14 @@
 
     if ((config.mode === "gas" || config.mode === "firebase") && config.endpoint) {
       btn.className = "pill-btn status-live";
-      txt.textContent = IS_HOST
+      txt.textContent = isHostUnlocked
         ? (config.mode === "gas" ? "即時同步中（GAS）" : "即時同步中（Firebase）")
         : "即時同步中";
       meta.textContent = `場次：${config.roomId}｜上次更新：${nowStr}`;
     } else {
       btn.className = "pill-btn status-demo";
       txt.textContent = "單機展示模式";
-      meta.textContent = IS_HOST
+      meta.textContent = isHostUnlocked
         ? "目前為單機展示模式（點右上「講師設定」可切換全場多人即時同步）"
         : "目前為單機體驗模式";
     }
@@ -677,29 +686,90 @@
       }
     });
 
-    // 講師模式控制（一般學員網址隱藏投影牆與講師設定，僅 ?host=1 顯示）
+    // 講師模式控制（網址列完全乾淨：熱鍵 Ctrl+Shift+H 或連點左上角徽章 5 下輸入密碼解鎖）
     const modal = document.getElementById("settingsModal");
     const openSettingsBtn = document.getElementById("openSettingsBtn");
     const syncStatusBtn = document.getElementById("syncStatusBtn");
+    const brandBadge = document.querySelector(".brand-badge");
 
-    if (!IS_HOST) {
-      presBtn.style.display = "none";
-      openSettingsBtn.style.display = "none";
-      syncStatusBtn.style.cursor = "default";
-      syncStatusBtn.setAttribute("aria-disabled", "true");
-      syncStatusBtn.title = "全場即時同步連線狀態";
-    } else {
-      const openModal = () => {
-        document.getElementById("cfgMode").value = config.mode;
-        document.getElementById("cfgEndpoint").value = config.endpoint || "";
-        document.getElementById("cfgRoomId").value = config.roomId || "ai-ethics-20261220";
-        modal.classList.remove("hidden");
-      };
-      openSettingsBtn.addEventListener("click", openModal);
-      syncStatusBtn.addEventListener("click", openModal);
-      document.getElementById("closeSettingsBtn").addEventListener("click", () => modal.classList.add("hidden"));
-      modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.add("hidden"); });
+    const openModal = () => {
+      if (!isHostUnlocked) return;
+      document.getElementById("cfgMode").value = config.mode;
+      document.getElementById("cfgEndpoint").value = config.endpoint || "";
+      document.getElementById("cfgRoomId").value = config.roomId || "ai-ethics-20261220";
+      modal.classList.remove("hidden");
+    };
+
+    const applyHostUi = () => {
+      if (isHostUnlocked) {
+        presBtn.style.display = "";
+        openSettingsBtn.style.display = "";
+        syncStatusBtn.style.cursor = "pointer";
+        syncStatusBtn.removeAttribute("aria-disabled");
+        syncStatusBtn.title = "檢視或設定即時同步連線";
+      } else {
+        presBtn.style.display = "none";
+        openSettingsBtn.style.display = "none";
+        syncStatusBtn.style.cursor = "default";
+        syncStatusBtn.setAttribute("aria-disabled", "true");
+        syncStatusBtn.title = "全場即時同步連線狀態";
+      }
+      updateSyncMeta();
+    };
+
+    const promptHostUnlock = () => {
+      if (isHostUnlocked) {
+        if (confirm("目前已開啟講師模式，要切換回學員純淨模式嗎？")) {
+          isHostUnlocked = false;
+          sessionStorage.removeItem(SESSION_HOST_KEY);
+          document.body.classList.remove("presenter-mode");
+          applyHostUi();
+          showToast("已鎖定回學員純淨模式");
+        }
+        return;
+      }
+      const code = prompt("請輸入講師解鎖碼：");
+      if (code === null) return;
+      if (code.trim() === HOST_PASSCODE) {
+        isHostUnlocked = true;
+        sessionStorage.setItem(SESSION_HOST_KEY, "1");
+        applyHostUi();
+        showToast("已解鎖講師控制模式！");
+      } else {
+        showToast("解鎖碼不正確");
+      }
+    };
+
+    openSettingsBtn.addEventListener("click", openModal);
+    syncStatusBtn.addEventListener("click", openModal);
+    document.getElementById("closeSettingsBtn").addEventListener("click", () => modal.classList.add("hidden"));
+    modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.add("hidden"); });
+
+    // 方式 1：鍵盤熱鍵 Ctrl + Shift + H（課前分享畫面前記得先解鎖即可）
+    document.addEventListener("keydown", (e) => {
+      if (e.ctrlKey && e.shiftKey && (e.key === "H" || e.key === "h")) {
+        e.preventDefault();
+        promptHostUnlock();
+      }
+    });
+
+    // 方式 2：連點左上角「國中資訊科技倫理研習」徽章 5 下
+    if (brandBadge) {
+      let badgeClicks = 0;
+      let badgeTimer = null;
+      brandBadge.addEventListener("click", () => {
+        badgeClicks += 1;
+        clearTimeout(badgeTimer);
+        if (badgeClicks >= 5) {
+          badgeClicks = 0;
+          promptHostUnlock();
+        } else {
+          badgeTimer = setTimeout(() => { badgeClicks = 0; }, 1200);
+        }
+      });
     }
+
+    applyHostUi();
 
     document.getElementById("formSettings").addEventListener("submit", (e) => {
       e.preventDefault();
