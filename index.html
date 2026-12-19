@@ -51,6 +51,8 @@
         <button class="tab-btn" data-tab="prompt_review">5. 需求改寫與互評</button>
         <button class="tab-btn" data-tab="dark_disclosure">6. 暗黑模式與揭露</button>
         <button class="tab-btn" data-tab="closing">7. 下週小調整與收穫</button>
+        <button class="tab-btn" data-tab="wordcloud">☁️ 即時文字雲</button>
+        <button class="tab-btn" data-tab="stickynotes">🗒️ 即時便利貼</button>
         <span class="tab-divider" aria-hidden="true">｜🧪 講師示範／課後實驗室（免送出）</span>
         <button class="tab-btn lab-tab" data-tab="lab_fiction">8. 虛構抓漏</button>
         <button class="tab-btn lab-tab" data-tab="lab_bias">9. 偏誤偵探</button>
@@ -515,6 +517,123 @@
         <p>先在心裡判斷這 4 個校園情境踩到什麼雷，再點擊翻牌揭曉臺灣法規紅線，並同步點亮下方對應的倫理面向。</p>
       </div>
       <div id="labPrivacyRoot"></div>
+    </section>
+
+    <!-- ==================== 獨立模組：即時文字雲 ==================== -->
+    <section class="panel" id="panel-wordcloud">
+      <div class="panel-header">
+        <span class="sec-tag">全場即時共創 · 萬用文字雲</span>
+        <h2 id="wcPromptHeading">用 2–6 個字，寫下你現在最有感的一個關鍵字！</h2>
+        <p>輸入一個詞，或用逗號／頓號一次送出多個詞（例：查核、個資紅線、人工把關），系統會依全場出現次數自動放大整理成文字雲。</p>
+      </div>
+
+      <div class="split-grid">
+        <div class="card input-card">
+          <h3>☁️ 送出我的關鍵字</h3>
+          <form id="formWordCloud" class="stack-form">
+            <label for="wcWordInput">關鍵字（限 40 字，可用頓號、逗號或空格分隔多詞）</label>
+            <input id="wcWordInput" name="words" type="text" maxlength="40" placeholder="例：先查再信、去個資、人工把關" required />
+            <button type="submit" class="action-btn teal-btn">☁️ 送出加入文字雲</button>
+          </form>
+
+          <div id="wcHostTopicBox" class="wc-host-box hidden">
+            <hr class="divider" />
+            <form id="formWcTopic" class="stack-form">
+              <label for="wcTopicInput">🎙️ 講師自訂本輪文字雲題目（即時同步全場）</label>
+              <input id="wcTopicInput" name="topic" type="text" maxlength="60" placeholder="例：聽到現在，你最擔心學生用 AI 發生什麼事？" />
+              <button type="submit" class="action-btn orange-btn">更新全場題目</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="card result-card">
+          <div class="result-head">
+            <h3>☁️ 全場即時文字雲</h3>
+            <div class="head-tools">
+              <span id="wcStats" class="count-badge">0 則詞彙</span>
+              <span id="wcHostActions" class="host-inline-actions hidden">
+                <select id="wcHistorySelect" class="mini-select" title="叫出已儲存的歷史文字雲">
+                  <option value="live">🔴 即時畫面</option>
+                </select>
+                <button id="btnWcSaveSnap" type="button" class="mini-pill-btn accent">💾 雲端存檔</button>
+                <button id="btnWcSavePng" type="button" class="mini-pill-btn">🖼️ 存圖</button>
+                <button id="btnWcSaveMd" type="button" class="mini-pill-btn">📄 匯出</button>
+                <button id="btnWcClear" type="button" class="mini-pill-btn danger">🗑️ 清除</button>
+              </span>
+            </div>
+          </div>
+          <div id="wordCloudCanvas" class="wc-stage" aria-live="polite">
+            <div class="empty-hint">等待大家送出第一個關鍵字……</div>
+          </div>
+          <div id="wcTopRank" class="wc-rank-bar"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 獨立模組：即時便利貼牆 ==================== -->
+    <section class="panel" id="panel-stickynotes">
+      <div class="panel-header">
+        <span class="sec-tag">全場即時共創 · 數位便利貼牆</span>
+        <h2 id="snPromptHeading">寫下一張便利貼，分享你的想法、提問或課堂靈感！</h2>
+        <p>選一張喜歡的便條紙顏色與分類標籤，送出後全場老師都能即時看見並按讚共鳴。</p>
+      </div>
+
+      <div class="split-grid">
+        <div class="card input-card">
+          <h3>🗒️ 張貼一張便利貼</h3>
+          <form id="formStickyNote" class="stack-form">
+            <label>選擇便條紙顏色</label>
+            <div class="sn-color-picker" id="snColorPicker">
+              <label class="sn-swatch active" style="background:#FEF3C7"><input type="radio" name="color" value="yellow" checked />黃</label>
+              <label class="sn-swatch" style="background:#FCE7F3"><input type="radio" name="color" value="pink" />粉</label>
+              <label class="sn-swatch" style="background:#D1FAE5"><input type="radio" name="color" value="mint" />綠</label>
+              <label class="sn-swatch" style="background:#DBEAFE"><input type="radio" name="color" value="sky" />藍</label>
+              <label class="sn-swatch" style="background:#EDE9FE"><input type="radio" name="color" value="lavender" />紫</label>
+            </div>
+
+            <label for="snTagSelect">分類標籤</label>
+            <select id="snTagSelect" name="tag">
+              <option value="💡 靈感想法">💡 靈感想法</option>
+              <option value="❓ 現場提問">❓ 現場提問</option>
+              <option value="🛠️ 課堂點子">🛠️ 課堂點子</option>
+              <option value="❤️ 共鳴收穫">❤️ 共鳴收穫</option>
+            </select>
+
+            <label for="snTextInput">便利貼內容（限 120 字）</label>
+            <textarea id="snTextInput" name="text" rows="3" maxlength="120" placeholder="寫下你的想法、疑問或班上經驗……" required></textarea>
+            <button type="submit" class="action-btn orange-btn">📌 貼上便利貼牆</button>
+          </form>
+
+          <div id="snHostTopicBox" class="wc-host-box hidden">
+            <hr class="divider" />
+            <form id="formSnTopic" class="stack-form">
+              <label for="snTopicInput">🎙️ 講師自訂本輪便利貼題目（即時同步全場）</label>
+              <input id="snTopicInput" name="topic" type="text" maxlength="60" placeholder="例：你覺得帶學生談 AI 倫理最難的一點是什麼？" />
+              <button type="submit" class="action-btn teal-btn">更新全場題目</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="card result-card">
+          <div class="result-head">
+            <h3>🗒️ 全場便利貼牆</h3>
+            <div class="head-tools">
+              <span id="snStats" class="count-badge">0 張便利貼</span>
+              <span id="snHostActions" class="host-inline-actions hidden">
+                <select id="snHistorySelect" class="mini-select" title="叫出已儲存的歷史便利貼牆">
+                  <option value="live">🔴 即時畫面</option>
+                </select>
+                <button id="btnSnSaveSnap" type="button" class="mini-pill-btn accent">💾 雲端存檔</button>
+                <button id="btnSnSaveMd" type="button" class="mini-pill-btn">📄 匯出</button>
+                <button id="btnSnClear" type="button" class="mini-pill-btn danger">🗑️ 清除</button>
+              </span>
+            </div>
+          </div>
+          <div id="stickyBoard" class="sn-board" aria-live="polite">
+            <div class="empty-hint">等待大家貼上第一張便利貼……</div>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- 學員端：當講師暫時關閉全部關卡時顯示 -->

@@ -1366,3 +1366,178 @@ body.presenter-mode .wall-item {
   accent-color: #0d9488;
   margin: 0;
 }
+
+/* 即時文字雲模組樣式（v1.4） */
+.wc-stage {
+  min-height: 320px;
+  background: radial-gradient(circle at 50% 45%, #ffffff 0%, #f5f7fb 100%);
+  border: 1.5px dashed var(--border);
+  border-radius: 14px;
+  padding: 26px 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  align-content: center;
+  gap: 10px 18px;
+  overflow: hidden;
+}
+body.presenter-mode .wc-stage {
+  min-height: 460px;
+  padding: 36px 28px;
+}
+.wc-word {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-weight: 800;
+  line-height: 1.15;
+  padding: 4px 10px;
+  border-radius: 999px;
+  transition: transform 0.2s ease, background 0.2s ease;
+  cursor: default;
+  user-select: none;
+}
+.wc-word:hover {
+  transform: scale(1.1) rotate(0deg) !important;
+  background: rgba(13, 148, 136, 0.08);
+}
+.wc-word .wc-cnt {
+  font-size: 0.42em;
+  font-weight: 700;
+  opacity: 0.68;
+}
+.wc-rank-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.wc-rank-chip {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--deep-blue);
+  background: var(--light-blue);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+.wc-host-box.hidden,
+.host-inline-actions.hidden {
+  display: none;
+}
+.head-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.host-inline-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mini-select {
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--text);
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  max-width: 190px;
+  cursor: pointer;
+}
+
+/* 數位便利貼牆樣式（v1.4） */
+.sn-color-picker {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.sn-swatch {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: #334155;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+.sn-swatch input {
+  display: none;
+}
+.sn-swatch:has(input:checked) {
+  border-color: #0f172a;
+  transform: scale(1.1);
+}
+.sn-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 14px;
+  min-height: 280px;
+  align-content: start;
+}
+body.presenter-mode .sn-board {
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 18px;
+}
+.sticky-note {
+  border-radius: 6px 6px 14px 6px;
+  padding: 14px 14px 10px;
+  box-shadow: 2px 4px 10px rgba(15, 23, 42, 0.10);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 148px;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+  border-top: 4px solid rgba(15, 23, 42, 0.12);
+}
+.sticky-note:hover {
+  transform: translateY(-3px) rotate(0deg) !important;
+  box-shadow: 4px 8px 16px rgba(15, 23, 42, 0.15);
+}
+.sticky-note.sn-yellow   { background: #FEF3C7; border-top-color: #D97706; }
+.sticky-note.sn-pink     { background: #FCE7F3; border-top-color: #DB2777; }
+.sticky-note.sn-mint     { background: #D1FAE5; border-top-color: #059669; }
+.sticky-note.sn-sky      { background: #DBEAFE; border-top-color: #2563EB; }
+.sticky-note.sn-lavender { background: #EDE9FE; border-top-color: #7C3AED; }
+.sn-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #475569;
+  margin-bottom: 8px;
+}
+.sn-tag-pill {
+  background: rgba(255, 255, 255, 0.72);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.sn-body {
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: #1e293b;
+  word-break: break-word;
+  flex: 1 1 auto;
+  margin-bottom: 10px;
+  white-space: pre-wrap;
+}
+body.presenter-mode .sn-body {
+  font-size: 16.5px;
+}
+.sn-foot {
+  display: flex;
+  justify-content: flex-end;
+}

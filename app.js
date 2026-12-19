@@ -168,6 +168,7 @@
   const HOST_PASSCODE = String((window.WORKSHOP_CONFIG && window.WORKSHOP_CONFIG.hostPasscode) || "2026");
   const ALL_TAB_IDS = [
     "warmup", "oceans", "failure_card", "detective", "labels", "prompt_review", "dark_disclosure", "closing",
+    "wordcloud", "stickynotes",
     "lab_fiction", "lab_bias", "lab_prompt", "lab_appcheck", "lab_privacy"
   ];
   const LAB_TAB_IDS = ["lab_fiction", "lab_bias", "lab_prompt", "lab_appcheck", "lab_privacy"];
@@ -528,6 +529,224 @@
           <button class="mini-action btn-like" data-id="${escapeHtml(p.id)}">👏 加油 (${likes[p.id] || 0})</button>
         </div>
       </div>`).join("") || `<div class="empty-hint">等待大家貼出下週要試的小調整！</div>`;
+
+    renderWordCloud();
+    renderStickyNotes(likes);
+  }
+
+  // ==================== 獨立模組：即時文字雲引擎（含雲端封存與歷史叫出） ====================
+  const WC_COLORS = ["#0F4C81", "#0B8A82", "#C86D51", "#6E856B", "#5B7A8C", "#B45309", "#6D28D9", "#BE185D"];
+  let wcViewingSnapId = "live";
+  let snViewingSnapId = "live";
+
+  function getWcSnapshots() {
+    return items.filter(x => x.activity === "wordcloud_snapshot" && x.payload).slice().reverse();
+  }
+
+  function getSnSnapshots() {
+    return items.filter(x => x.activity === "sticky_snapshot" && x.payload).slice().reverse();
+  }
+
+  function syncSnapshotSelect(selectEl, snaps, currentId) {
+    if (!selectEl) return;
+    const prev = currentId || "live";
+    const opts = [`<option value="live">🔴 即時畫面</option>`].concat(
+      snaps.map(s => `<option value="${escapeHtml(s.id)}">📂 ${escapeHtml(s.payload.title || "歷史存檔")}</option>`)
+    );
+    selectEl.innerHTML = opts.join("");
+    selectEl.value = snaps.some(s => s.id === prev) ? prev : "live";
+  }
+
+  function getActiveWordCloudData() {
+    const snaps = getWcSnapshots();
+    if (wcViewingSnapId !== "live") {
+      const found = snaps.find(s => s.id === wcViewingSnapId);
+      if (found) {
+        const ranked = Array.isArray(found.payload.ranked) ? found.payload.ranked : [];
+        const totalCount = ranked.reduce((a, b) => a + (Number(b[1]) || 0), 0);
+        return {
+          topic: `【已存檔】${found.payload.topic || found.payload.title}`,
+          ranked,
+          totalCount,
+          isSnapshot: true
+        };
+      }
+      wcViewingSnapId = "live";
+    }
+
+    const resets = items.filter(x => x.activity === "wordcloud_reset");
+    const resetAt = resets.length ? Math.max(...resets.map(r => Number(r.payload?.resetAt || r.createdAt || 0))) : 0;
+    const topics = items.filter(x => x.activity === "wordcloud_prompt" && (x.createdAt || 0) >= resetAt);
+    const topic = topics.length ? topics[topics.length - 1].payload.topic : "用 2–6 個字，寫下你現在最有感的一個關鍵字！";
+
+    const freq = {};
+    let totalCount = 0;
+    items.filter(x => x.activity === "wordcloud_word" && (x.createdAt || 0) > resetAt).forEach(it => {
+      const arr = Array.isArray(it.payload?.words) ? it.payload.words : [];
+      arr.forEach(raw => {
+        const w = String(raw || "").trim();
+        if (!w) return;
+        freq[w] = (freq[w] || 0) + 1;
+        totalCount += 1;
+      });
+    });
+    const ranked = Object.entries(freq).sort((a, b) => b[1] - a[1]);
+    return { topic, ranked, totalCount, isSnapshot: false };
+  }
+
+  function renderWordCloud() {
+    const stage = document.getElementById("wordCloudCanvas");
+    const statsEl = document.getElementById("wcStats");
+    const rankEl = document.getElementById("wcTopRank");
+    const headEl = document.getElementById("wcPromptHeading");
+    syncSnapshotSelect(document.getElementById("wcHistorySelect"), getWcSnapshots(), wcViewingSnapId);
+    if (!stage) return;
+
+    const { topic, ranked, totalCount } = getActiveWordCloudData();
+    if (headEl) headEl.textContent = topic;
+    if (statsEl) statsEl.textContent = `${totalCount} 則詞彙（${ranked.length} 種）`;
+
+    if (!ranked.length) {
+      stage.innerHTML = `<div class="empty-hint">等待大家送出第一個關鍵字……</div>`;
+      if (rankEl) rankEl.innerHTML = "";
+      return;
+    }
+
+    const maxC = ranked[0][1];
+    const minC = ranked[ranked.length - 1][1];
+    // 交錯排序讓最大詞落在視覺中心，視覺更有雲朵感
+    const visualOrder = [];
+    ranked.forEach((entry, idx) => {
+      if (idx % 2 === 0) visualOrder.push(entry);
+      else visualOrder.unshift(entry);
+    });
+
+    stage.innerHTML = visualOrder.map(([word, count], idx) => {
+      const ratio = maxC === minC ? 0.65 : (count - minC) / (maxC - minC);
+      const fontSize = Math.round(18 + ratio * 38); // 18px ~ 56px
+      const color = WC_COLORS[(word.charCodeAt(0) + idx) % WC_COLORS.length];
+      const deg = ((word.length + idx) % 3 === 0) ? -4 : (((word.length + idx) % 3 === 1) ? 3 : 0);
+      return `<span class="wc-word" style="font-size:${fontSize}px;color:${color};transform:rotate(${deg}deg)" title="「${escapeHtml(word)}」出現 ${count} 次">${escapeHtml(word)}<span class="wc-cnt">×${count}</span></span>`;
+    }).join("");
+
+    if (rankEl) {
+      rankEl.innerHTML = ranked.slice(0, 8).map(([w, c], i) =>
+        `<span class="wc-rank-chip">#${i + 1} ${escapeHtml(w)}（${c}）</span>`
+      ).join("");
+    }
+  }
+
+  function exportWordCloudPng() {
+    const { topic, ranked } = getActiveWordCloudData();
+    if (!ranked.length) {
+      showToast("目前文字雲還沒有詞彙可儲存喔！");
+      return;
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = 1600;
+    canvas.height = 900;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#FAF7F2";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = "#2C2623";
+    ctx.font = "bold 36px 'Microsoft JhengHei', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(topic, canvas.width / 2, 74);
+
+    const maxC = ranked[0][1];
+    const minC = ranked[ranked.length - 1][1];
+    const placed = [];
+    const cx = canvas.width / 2;
+    const cy = canvas.height / 2 + 30;
+
+    ranked.slice(0, 50).forEach(([word, count], idx) => {
+      const ratio = maxC === minC ? 0.65 : (count - minC) / (maxC - minC);
+      const sz = Math.round(28 + ratio * 64);
+      ctx.font = `800 ${sz}px 'Microsoft JhengHei', sans-serif`;
+      const label = count > 1 ? `${word} ×${count}` : word;
+      const w = ctx.measureText(label).width + 24;
+      const h = sz + 18;
+      let px = cx, py = cy;
+      for (let t = 0; t < 420; t++) {
+        const angle = t * 0.35;
+        const rx = 18 * angle * 1.45;
+        const ry = 18 * angle * 0.85;
+        const tx = cx + Math.cos(angle) * rx;
+        const ty = cy + Math.sin(angle) * ry;
+        if (tx - w / 2 < 40 || tx + w / 2 > canvas.width - 40 || ty - h / 2 < 110 || ty + h / 2 > canvas.height - 40) continue;
+        const overlap = placed.some(b => Math.abs(tx - b.x) < (w + b.w) / 2 && Math.abs(ty - b.y) < (h + b.h) / 2);
+        if (!overlap) { px = tx; py = ty; break; }
+      }
+      placed.push({ x: px, y: py, w, h });
+      ctx.fillStyle = WC_COLORS[(word.charCodeAt(0) + idx) % WC_COLORS.length];
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, px, py);
+    });
+
+    const a = document.createElement("a");
+    a.href = canvas.toDataURL("image/png");
+    a.download = `即時文字雲_${config.roomId}_${Date.now()}.png`;
+    a.click();
+    showToast("已下載高解析文字雲圖片（PNG）！");
+  }
+
+  // ==================== 獨立模組：即時便利貼牆（含雲端封存與歷史叫出） ====================
+  function getActiveStickyNotesData() {
+    const snaps = getSnSnapshots();
+    if (snViewingSnapId !== "live") {
+      const found = snaps.find(s => s.id === snViewingSnapId);
+      if (found) {
+        return {
+          topic: `【已存檔】${found.payload.topic || found.payload.title}`,
+          notes: Array.isArray(found.payload.notes) ? found.payload.notes : [],
+          isSnapshot: true
+        };
+      }
+      snViewingSnapId = "live";
+    }
+
+    const resets = items.filter(x => x.activity === "sticky_reset");
+    const resetAt = resets.length ? Math.max(...resets.map(r => Number(r.payload?.resetAt || r.createdAt || 0))) : 0;
+    const topics = items.filter(x => x.activity === "sticky_prompt" && (x.createdAt || 0) >= resetAt);
+    const topic = topics.length ? topics[topics.length - 1].payload.topic : "寫下一張便利貼，分享你的想法、提問或課堂靈感！";
+    const notes = items.filter(x => x.activity === "sticky_note" && (x.createdAt || 0) > resetAt).slice().reverse();
+    return { topic, notes, isSnapshot: false };
+  }
+
+  function renderStickyNotes(likes) {
+    const board = document.getElementById("stickyBoard");
+    const statsEl = document.getElementById("snStats");
+    const headEl = document.getElementById("snPromptHeading");
+    syncSnapshotSelect(document.getElementById("snHistorySelect"), getSnSnapshots(), snViewingSnapId);
+    if (!board) return;
+
+    const { topic, notes } = getActiveStickyNotesData();
+    if (headEl) headEl.textContent = topic;
+    if (statsEl) statsEl.textContent = `${notes.length} 張便利貼`;
+
+    if (!notes.length) {
+      board.innerHTML = `<div class="empty-hint">等待大家貼上第一張便利貼……</div>`;
+      return;
+    }
+
+    const allowedColors = ["yellow", "pink", "mint", "sky", "lavender"];
+    board.innerHTML = notes.map((n, idx) => {
+      const col = allowedColors.includes(n.payload?.color) ? n.payload.color : "yellow";
+      const tag = n.payload?.tag || "💡 靈感想法";
+      const deg = (idx % 3 === 0) ? -1.2 : ((idx % 3 === 1) ? 1.1 : -0.4);
+      return `
+        <article class="sticky-note sn-${col}" style="transform:rotate(${deg}deg)">
+          <div class="sn-head">
+            <span class="sn-tag-pill">${escapeHtml(tag)}</span>
+            <span>${escapeHtml(n.author)}</span>
+          </div>
+          <div class="sn-body">${escapeHtml(n.payload?.text || "")}</div>
+          <div class="sn-foot">
+            <button class="mini-action btn-like" data-id="${escapeHtml(n.id)}">👍 ${likes[n.id] || 0}</button>
+          </div>
+        </article>`;
+    }).join("");
   }
 
   // ==================== 課後去識別化 Markdown 匯出 ====================
@@ -566,6 +785,18 @@
     addSec("結尾：下週課堂小調整承諾", items.filter(x => x.activity === "action_plan"),
       x => `在「${x.payload.course}」先試「${x.payload.action}」，以「${x.payload.evidence}」檢核。`);
     addSec("結尾：一字收穫", items.filter(x => x.activity === "takeaway_word"), x => x.payload.word);
+    const wcData = getActiveWordCloudData();
+    if (wcData.ranked.length) {
+      lines.push(`## ☁️ 即時文字雲：${wcData.topic}（共 ${wcData.totalCount} 則詞彙）`);
+      wcData.ranked.forEach(([w, c]) => lines.push(`- ${w}（${c} 次）`));
+      lines.push("");
+    }
+    const snData = getActiveStickyNotesData();
+    if (snData.notes.length) {
+      lines.push(`## 🗒️ 即時便利貼牆：${snData.topic}（共 ${snData.notes.length} 張）`);
+      snData.notes.forEach((n, i) => lines.push(`${i + 1}. [${n.payload?.tag || "便利貼"}] ${n.payload?.text || ""}`));
+      lines.push("");
+    }
 
     return lines.join("\n");
   }
@@ -785,10 +1016,17 @@
     };
 
     const applyHostUi = () => {
+      const hostEls = [
+        document.getElementById("wcHostTopicBox"),
+        document.getElementById("wcHostActions"),
+        document.getElementById("snHostTopicBox"),
+        document.getElementById("snHostActions")
+      ];
       if (isHostUnlocked) {
         presBtn.style.display = "";
         openSettingsBtn.style.display = "";
         if (openVisBtn) openVisBtn.style.display = "";
+        hostEls.forEach(el => el && el.classList.remove("hidden"));
         syncStatusBtn.style.cursor = "pointer";
         syncStatusBtn.removeAttribute("aria-disabled");
         syncStatusBtn.title = "檢視或設定即時同步連線";
@@ -796,6 +1034,7 @@
         presBtn.style.display = "none";
         openSettingsBtn.style.display = "none";
         if (openVisBtn) openVisBtn.style.display = "none";
+        hostEls.forEach(el => el && el.classList.add("hidden"));
         syncStatusBtn.style.cursor = "default";
         syncStatusBtn.setAttribute("aria-disabled", "true");
         syncStatusBtn.title = "全場即時同步連線狀態";
@@ -803,6 +1042,130 @@
       updateSyncMeta();
       applyVisibility();
     };
+
+    // 文字雲送出、自訂題目、儲存與清除
+    document.getElementById("formWordCloud")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const inp = document.getElementById("wcWordInput");
+      const raw = inp.value.trim();
+      if (!raw) return;
+      const words = raw.split(/[、,，\s\/｜|]+/).map(s => s.trim()).filter(Boolean).slice(0, 6);
+      if (!words.length) return;
+      postItem("wordcloud_word", { words });
+      inp.value = "";
+    });
+    document.getElementById("formWcTopic")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const inp = document.getElementById("wcTopicInput");
+      const topic = inp.value.trim();
+      if (!topic) return;
+      postItem("wordcloud_prompt", { topic });
+      inp.value = "";
+      showToast("已更新全場文字雲題目！");
+    });
+    document.getElementById("wcHistorySelect")?.addEventListener("change", (e) => {
+      wcViewingSnapId = e.target.value || "live";
+      renderWordCloud();
+    });
+    document.getElementById("btnWcSaveSnap")?.addEventListener("click", async () => {
+      wcViewingSnapId = "live";
+      const { topic, ranked, totalCount } = getActiveWordCloudData();
+      if (!ranked.length) {
+        showToast("目前即時文字雲尚無詞彙可存檔");
+        return;
+      }
+      const timeTag = new Date().toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false });
+      const defaultName = `${timeTag} 文字雲（${totalCount}詞）`;
+      const title = prompt("請輸入這份文字雲存檔名稱（之後可從下拉選單隨時叫出）：", defaultName);
+      if (title === null) return;
+      await postItem("wordcloud_snapshot", {
+        title: title.trim() || defaultName,
+        topic,
+        ranked
+      });
+      showToast("已雲端封存文字雲！隨時可從下拉選單叫出");
+    });
+    document.getElementById("btnWcSavePng")?.addEventListener("click", exportWordCloudPng);
+    document.getElementById("btnWcSaveMd")?.addEventListener("click", () => {
+      const { topic, ranked, totalCount } = getActiveWordCloudData();
+      const md = [
+        `# ☁️ 即時文字雲彙整（${new Date().toLocaleString("zh-TW")}）`,
+        `- 題目：${topic}`,
+        `- 總詞數：${totalCount} 則（${ranked.length} 種不重複關鍵字）`,
+        "",
+        ...ranked.map(([w, c], i) => `${i + 1}. **${w}**（${c} 次）`)
+      ].join("\n");
+      downloadText(`即時文字雲_${config.roomId}.md`, md, "text/markdown;charset=utf-8");
+      showToast("已儲存文字雲詞頻 Markdown 檔！");
+    });
+    document.getElementById("btnWcClear")?.addEventListener("click", async () => {
+      if (!confirm("確定要清空目前全場的文字雲嗎？（清空後將同步全場重新累計，原紀錄仍保留於試算表）")) return;
+      await postItem("wordcloud_reset", { resetAt: Date.now() });
+      showToast("已清空全場文字雲，可開始新一輪提問！");
+    });
+
+    // 便利貼送出、自訂題目、儲存與清除
+    document.getElementById("formStickyNote")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const text = (fd.get("text") || "").trim();
+      if (!text) return;
+      postItem("sticky_note", {
+        color: fd.get("color") || "yellow",
+        tag: fd.get("tag") || "💡 靈感想法",
+        text
+      });
+      document.getElementById("snTextInput").value = "";
+    });
+    document.getElementById("formSnTopic")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const inp = document.getElementById("snTopicInput");
+      const topic = inp.value.trim();
+      if (!topic) return;
+      postItem("sticky_prompt", { topic });
+      inp.value = "";
+      showToast("已更新全場便利貼題目！");
+    });
+    document.getElementById("snHistorySelect")?.addEventListener("change", (e) => {
+      snViewingSnapId = e.target.value || "live";
+      renderStickyNotes(getLikeCounts());
+    });
+    document.getElementById("btnSnSaveSnap")?.addEventListener("click", async () => {
+      snViewingSnapId = "live";
+      const { topic, notes } = getActiveStickyNotesData();
+      if (!notes.length) {
+        showToast("目前即時便利貼牆尚無便利貼可存檔");
+        return;
+      }
+      const timeTag = new Date().toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false });
+      const defaultName = `${timeTag} 便利貼（${notes.length}張）`;
+      const title = prompt("請輸入這份便利貼牆存檔名稱（之後可從下拉選單隨時叫出）：", defaultName);
+      if (title === null) return;
+      await postItem("sticky_snapshot", {
+        title: title.trim() || defaultName,
+        topic,
+        notes: notes.map(n => ({ id: n.id, author: n.author, payload: n.payload }))
+      });
+      showToast("已雲端封存便利貼牆！隨時可從下拉選單叫出");
+    });
+    document.getElementById("btnSnSaveMd")?.addEventListener("click", () => {
+      const { topic, notes } = getActiveStickyNotesData();
+      const likes = getLikeCounts();
+      const md = [
+        `# 🗒️ 即時便利貼牆彙整（${new Date().toLocaleString("zh-TW")}）`,
+        `- 題目：${topic}`,
+        `- 總張數：${notes.length} 張`,
+        "",
+        ...notes.map((n, i) => `${i + 1}. **[${n.payload?.tag || "便利貼"}]** ${n.payload?.text || ""}（👍 ${likes[n.id] || 0}）`)
+      ].join("\n");
+      downloadText(`即時便利貼牆_${config.roomId}.md`, md, "text/markdown;charset=utf-8");
+      showToast("已儲存便利貼牆 Markdown 檔！");
+    });
+    document.getElementById("btnSnClear")?.addEventListener("click", async () => {
+      if (!confirm("確定要清空目前全場的便利貼牆嗎？（清空後將同步全場重新張貼，原紀錄仍保留於試算表）")) return;
+      await postItem("sticky_reset", { resetAt: Date.now() });
+      showToast("已清空全場便利貼牆，可開始新一輪討論！");
+    });
 
     if (openVisBtn) openVisBtn.addEventListener("click", openVisModal);
     document.getElementById("closeVisibilityBtn")?.addEventListener("click", () => visModal.classList.add("hidden"));
