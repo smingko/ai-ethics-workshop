@@ -10,8 +10,8 @@
  * 例如：https://yourname.github.io/ai-ethics/?mode=gas&endpoint=https://script.google.com/macros/s/XXX/exec
  */
 window.WORKSHOP_CONFIG = {
-  mode: "demo",                 // "demo" | "gas" | "firebase"
-  endpoint: "",                 // GAS Web App URL 或 Firebase Realtime DB URL（結尾不加斜線）
+  mode: "gas",                  // "demo" | "gas" | "firebase"
+  endpoint: "https://script.google.com/macros/s/AKfycbzA-IN2ISeioDvx_mYHqk23aBvZZsjuClm96bMuXYA1nhEj5CcDnfaazssmq1KeOjz-GA/exec",
   roomId: "ai-ethics-20261220", // 研習場次代碼（可區分不同梯次）
   pollIntervalMs: 18000,        // 學員端自動更新間隔（18 秒，防 150 人併發打爆 GAS 額度）
   presenterPollIntervalMs: 6000 // 講師「投影牆模式」自動更新間隔（6 秒）
