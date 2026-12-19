@@ -98,7 +98,7 @@
             </div>
 
             <div class="card">
-              <h3>🎰 揭露底層機制：機率文字接龍機</h3>
+              <h3>🎰 AI 其實只是在玩：機率文字接龍</h3>
               <p class="small-note">大型語言模型不是去查資料庫，而是挑機率最高的下一個詞往下接，所以會接出「完全不存在的假法條」：</p>
               <div class="token-box">
                 <div class="token-stream">${builtTokens} <span class="token-hl">（全屬虛構！）</span></div>
@@ -204,7 +204,7 @@
             <div class="bias-toolbar">
               <button class="action-btn teal-btn" id="btnSortScore" type="button">📊 依段考平均排序</button>
               <button class="action-btn outline-action" id="btnSortRes" type="button">🏠 依家庭資源排序</button>
-              <button class="action-btn outline-action" id="btnToggleAnom" type="button">🔍 ${highlightAnomaly ? "取消標記異常高分落榜" : "高亮異常高分落榜生"}</button>
+              <button class="action-btn outline-action" id="btnToggleAnom" type="button">🔍 ${highlightAnomaly ? "取消標記高分落榜生" : "標出異常高分落榜生"}</button>
               <button class="action-btn orange-btn" id="btnSimTrain" type="button">🤖 模擬 AI 訓練這 10 筆資料</button>
             </div>
             <div class="data-table-wrap">
@@ -243,7 +243,7 @@
                 <div class="bar-row"><div class="bar-meta"><span>段考平均成績（S03 考 91 分仍落榜！）</span><span>模型權重 14%</span></div><div class="bar-track"><div class="bar-fill" style="width:14%"></div></div></div>
                 <div class="bar-row"><div class="bar-meta"><span>服務時數（S03 做 28 小時仍落榜！）</span><span>模型權重 8%</span></div><div class="bar-track"><div class="bar-fill teal" style="width:8%"></div></div></div>
               </div>
-              <div class="spot-feedback"><strong>教學核心提問：</strong>如果歷史紀錄本身就不公平，AI 學得越精準，是不是反而把不公平合法化、自動化了？</div>
+              <div class="spot-feedback"><strong>課堂可以這樣問：</strong>如果歷史紀錄本身就不公平，AI 學得越精準，是不是反而把不公平合法化、自動化了？</div>
             </div>
           ` : ""}
         </div>
@@ -347,7 +347,7 @@
                 </div>
               </div>
             </div>
-            <p class="small-note" style="margin-top:10px">💡 Code.org 三大支柱提醒：改寫提示詞能降低偏誤，但不能根除偏誤，仍須靠 <strong>意識（Awareness）、有意識引導（Intentional Use）與批判評估（Critical Evaluation）</strong>。</p>
+            <p class="small-note" style="margin-top:10px">💡 三個重點提醒：改寫提示詞能降低偏誤，但不能根除偏誤，還是要靠 <strong>覺察（Awareness）、主動引導（Intentional Use）與批判評估（Critical Evaluation）</strong>。</p>
           </div>
         </div>
       `;
@@ -372,11 +372,11 @@
     if (!root) return;
 
     const checks = [
-      { id: "c1", title: "1. 教學目標對齊（Educational Focus）", desc: "對應明確學習目標，不是為了炫技而硬塞工具。", critical: false },
-      { id: "c2", title: "2. 年齡與帳號合規（13 歲紅線）", desc: "免學生獨立註冊，或已符合未滿 13 歲／監護人同意與校方規範。", critical: true },
-      { id: "c3", title: "3. 資料最小化與去敏（臺灣個資法）", desc: "使用流程不需上傳姓名、學號、特教 IEP 或學生正臉照。", critical: true },
+      { id: "c1", title: "1. 對準教學目標（Educational Focus）", desc: "確實幫得上課堂學習，不是為了炫技硬塞工具。", critical: false },
+      { id: "c2", title: "2. 年齡與帳號規定（13 歲紅線）", desc: "免學生自己註冊，或已符合未滿 13 歲／家長同意與校方規範。", critical: true },
+      { id: "c3", title: "3. 資料最小化與去個資（臺灣個資法）", desc: "流程不需上傳姓名、學號、特教 IEP 或學生正臉照。", critical: true },
       { id: "c4", title: "4. 隱私與模型訓練設定", desc: "已檢查隱私條款，並關閉「對話／上傳內容供模型訓練」開關。", critical: false },
-      { id: "c5", title: "5. 課堂監管與安全備案", desc: "教師可掌握互動歷程、具不當內容防護，且斷網時有截圖備案。", critical: false }
+      { id: "c5", title: "5. 課堂防護與斷網備案", desc: "老師看得到互動歷程、有不當內容過濾，斷網時也有截圖備案。", critical: false }
     ];
 
     let appName = "";
@@ -386,13 +386,13 @@
       const score = checks.filter(c => state[c.id]).length;
       const missingCritical = checks.some(c => c.critical && !state[c.id]);
 
-      let lightClass = "green", emoji = "🟢", verdict = "綠燈：可安心導入課堂！", advice = "已通過核心隱私與教學適配把關，建議仍於課前向學生宣導使用規範。";
+      let lightClass = "green", emoji = "🟢", verdict = "綠燈：可安心帶進教室！", advice = "重要隱私與教學把關都通過了，上課前再提醒學生使用規範就好。";
       if (missingCritical) {
         lightClass = "red"; emoji = "🔴"; verdict = "紅燈：建議暫停讓學生直接註冊使用！";
-        advice = "踩到「13 歲年齡門檻」或「敏感個資保護」紅線。建議改為「教師端投影共創」、改用教育部因材網 e 度，或先完成去識別化。";
+        advice = "踩到「13 歲年齡門檻」或「敏感個資保護」紅線。建議改由老師投影共創、改用教育部因材網 e 度，或先去個資再使用。";
       } else if (score < 5) {
-        lightClass = "yellow"; emoji = "🟡"; verdict = "黃燈：先調整設定或補備案再進教室";
-        advice = "核心紅線已避開，但建議上課前先關閉模型訓練開關並準備好離線截圖備案。";
+        lightClass = "yellow"; emoji = "🟡"; verdict = "黃燈：先調好設定或補備案再進教室";
+        advice = "重要紅線都避開了，建議上課前先關掉模型訓練開關，並存好離線截圖備案。";
       }
 
       root.innerHTML = `
@@ -453,7 +453,7 @@
         id: "p1", tag: "案例 1｜學生自傳",
         front: "國九學生把含有「真實姓名、身分證字號、住家地址與電話」的免試入學自傳，整份貼進免費 AI 工具請它潤稿。",
         backTitle: "💣 踩雷：個資外洩風險",
-        backText: "免費商用 AI 可能留存或取用對話資料。安全做法：先用「〔學生 A〕、〔住址略〕」佔位符去識別化再潤稿！",
+        backText: "免費商用 AI 可能留存或拿對話去訓練。安全做法：先用「〔學生 A〕、〔住址略〕」代號把個資換掉再潤稿！",
         ethics: ["e3", "e4"]
       },
       {
@@ -520,7 +520,7 @@
 
           <div class="card">
             <div class="result-head">
-              <h3>🧭 Code.org 六大 AI 倫理核心面向（翻牌自動點亮對應徽章）</h3>
+              <h3>🧭 Code.org 六大 AI 倫理面向（翻牌自動點亮對應徽章）</h3>
               <span class="count-chip">已探索 ${flippedSet.size} / 4 個案例</span>
             </div>
             <div class="ethics-badges">
