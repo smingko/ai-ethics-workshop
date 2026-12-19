@@ -624,26 +624,30 @@
     const mctx = measureCanvas.getContext("2d");
     const placed = [];
 
-    const nodes = ranked.slice(0, 60).map(([word, count], idx) => {
+    const nodes = ranked.slice(0, 65).map(([word, count], idx) => {
       const ratio = maxC === minC ? 0.72 : (count - minC) / (maxC - minC);
-      const fontSize = Math.round(18 + Math.pow(ratio, 0.85) * 52); // 18px ~ 70px 明顯權重對比
-      const weight = ratio >= 0.5 ? 800 : 700;
-      const vertical = idx > 4 && idx % 5 === 0 && word.length <= 4;
+      const fontSize = Math.round(18 + Math.pow(ratio, 0.85) * 54); // 18px ~ 72px 明顯權重對比
+      const weight = ratio >= 0.45 ? 800 : 700;
+      // 第一大詞維持水平居中，其餘約 38% 交錯為垂直排列，緊密填補雲狀空隙
+      const hash = (word.charCodeAt(0) * 7 + word.length * 13 + idx * 5) % 10;
+      const vertical = idx > 0 && hash < 4 && word.length <= 6;
+      const deg = vertical ? (hash % 2 === 0 ? -90 : 90) : 0;
+
       mctx.font = `${weight} ${fontSize}px 'Microsoft JhengHei', 'Noto Sans TC', sans-serif`;
       const textW = mctx.measureText(word).width;
-      const boxW = (vertical ? fontSize * 1.15 : textW) + 12;
-      const boxH = (vertical ? textW : fontSize * 1.15) + 8;
+      const boxW = (vertical ? fontSize * 1.06 : textW) + 8;
+      const boxH = (vertical ? textW : fontSize * 1.06) + 6;
 
       let px = cx;
       let py = cy;
       let found = false;
-      for (let t = 0; t < 700; t++) {
-        const angle = t * 0.28;
-        const rx = 5.2 * angle * (W / H) * 0.68;
-        const ry = 5.2 * angle * 0.62;
+      for (let t = 0; t < 1100; t++) {
+        const angle = t * 0.22;
+        const rx = 2.8 * angle * (W / H) * 0.72;
+        const ry = 2.8 * angle * 0.66;
         const tx = cx + Math.cos(angle) * rx;
         const ty = cy + Math.sin(angle) * ry;
-        if (tx - boxW / 2 < 10 || tx + boxW / 2 > W - 10 || ty - boxH / 2 < 10 || ty + boxH / 2 > H - 10) continue;
+        if (tx - boxW / 2 < 8 || tx + boxW / 2 > W - 8 || ty - boxH / 2 < 8 || ty + boxH / 2 > H - 8) continue;
         const hit = placed.some(b => Math.abs(tx - b.x) < (boxW + b.w) / 2 && Math.abs(ty - b.y) < (boxH + b.h) / 2);
         if (!hit) {
           px = tx;
@@ -655,8 +659,7 @@
       if (!found) return "";
       placed.push({ x: px, y: py, w: boxW, h: boxH });
       const color = WC_COLORS[(word.charCodeAt(0) + idx * 3) % WC_COLORS.length];
-      const rot = vertical ? "rotate(-90deg)" : "rotate(0deg)";
-      return `<span class="wc-abs-word" style="left:${px.toFixed(1)}px;top:${py.toFixed(1)}px;font-size:${fontSize}px;font-weight:${weight};color:${color};transform:translate(-50%,-50%) ${rot}" title="${escapeHtml(word)}">${escapeHtml(word)}</span>`;
+      return `<span class="wc-abs-word" style="left:${px.toFixed(1)}px;top:${py.toFixed(1)}px;font-size:${fontSize}px;font-weight:${weight};color:${color};transform:translate(-50%,-50%) rotate(${deg}deg)" title="${escapeHtml(word)}">${escapeHtml(word)}</span>`;
     }).join("");
 
     stage.innerHTML = `<div class="wc-cloud-canvas" style="width:${W}px;height:${H}px">${nodes}</div>`;
@@ -686,28 +689,38 @@
     const cx = canvas.width / 2;
     const cy = canvas.height / 2 + 30;
 
-    ranked.slice(0, 60).forEach(([word, count], idx) => {
+    ranked.slice(0, 65).forEach(([word, count], idx) => {
       const ratio = maxC === minC ? 0.72 : (count - minC) / (maxC - minC);
       const sz = Math.round(28 + Math.pow(ratio, 0.85) * 76);
+      const hash = (word.charCodeAt(0) * 7 + word.length * 13 + idx * 5) % 10;
+      const vertical = idx > 0 && hash < 4 && word.length <= 6;
+      const rad = vertical ? (hash % 2 === 0 ? -Math.PI / 2 : Math.PI / 2) : 0;
+
       ctx.font = `800 ${sz}px 'Microsoft JhengHei', sans-serif`;
-      const w = ctx.measureText(word).width + 20;
-      const h = sz * 1.18 + 12;
+      const tw = ctx.measureText(word).width;
+      const w = (vertical ? sz * 1.08 : tw) + 14;
+      const h = (vertical ? tw : sz * 1.08) + 10;
       let px = cx, py = cy, ok = false;
-      for (let t = 0; t < 650; t++) {
-        const angle = t * 0.28;
-        const rx = 12 * angle * 1.35;
-        const ry = 12 * angle * 0.82;
+      for (let t = 0; t < 1000; t++) {
+        const angle = t * 0.22;
+        const rx = 6.5 * angle * 1.38;
+        const ry = 6.5 * angle * 0.84;
         const tx = cx + Math.cos(angle) * rx;
         const ty = cy + Math.sin(angle) * ry;
-        if (tx - w / 2 < 40 || tx + w / 2 > canvas.width - 40 || ty - h / 2 < 110 || ty + h / 2 > canvas.height - 40) continue;
+        if (tx - w / 2 < 36 || tx + w / 2 > canvas.width - 36 || ty - h / 2 < 110 || ty + h / 2 > canvas.height - 36) continue;
         const overlap = placed.some(b => Math.abs(tx - b.x) < (w + b.w) / 2 && Math.abs(ty - b.y) < (h + b.h) / 2);
         if (!overlap) { px = tx; py = ty; ok = true; break; }
       }
       if (!ok) return;
       placed.push({ x: px, y: py, w, h });
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(rad);
       ctx.fillStyle = WC_COLORS[(word.charCodeAt(0) + idx * 3) % WC_COLORS.length];
+      ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(word, px, py);
+      ctx.fillText(word, 0, 0);
+      ctx.restore();
     });
 
     const a = document.createElement("a");
