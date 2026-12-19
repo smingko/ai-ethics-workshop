@@ -31,10 +31,13 @@
   let pollTimer = null;
 
   function loadConfig() {
-    const base = Object.assign({ mode: "demo", endpoint: "", roomId: "ai-ethics-20261220", pollIntervalMs: 4000 }, window.WORKSHOP_CONFIG || {});
+    const base = Object.assign({ mode: "demo", endpoint: "", roomId: "ai-ethics-20261220", pollIntervalMs: 18000 }, window.WORKSHOP_CONFIG || {});
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY_CFG) || "null");
-      if (saved && saved.mode) Object.assign(base, saved);
+      // 若 config.js 已設定正式 GAS/Firebase，不被舊的本機 demo 快取覆蓋
+      if (saved && saved.mode && !(base.mode !== "demo" && base.endpoint && (saved.mode === "demo" || !saved.endpoint))) {
+        Object.assign(base, saved);
+      }
     } catch (e) {}
 
     // 支援網址參數直接覆寫（方便老師點開連結免設定）
@@ -137,7 +140,7 @@
           body: JSON.stringify(entry)
         });
         showToast("已即時同步到全場互動牆！");
-        setTimeout(fetchItems, 800);
+        setTimeout(() => fetchItems().catch(() => {}), 1500);
       } catch (err) {
         showToast("⚠️ 同步失敗，請確認 GAS 網址與權限");
       }
@@ -184,10 +187,13 @@
     try { window.history.replaceState({}, "", cleanUrl); } catch (e) {}
   }
   let isHostUnlocked = sessionStorage.getItem(SESSION_HOST_KEY) === "1";
+  let isPreviewingStudent = false; // 講師可一鍵切換預覽學員視角，驗證關卡隱藏效果
   let currentVisibleTabs = null; // null 代表尚未設定（預設全開），陣列代表講師指定開放清單
 
   function getLatestVisibleTabs() {
-    const visEvents = items.filter(x => x.activity === "host_visibility" && x.payload && Array.isArray(x.payload.visibleTabs));
+    const visEvents = items
+      .filter(x => x.activity === "host_visibility" && x.payload && Array.isArray(x.payload.visibleTabs))
+      .sort((a, b) => (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0));
     if (!visEvents.length) return null;
     return visEvents[visEvents.length - 1].payload.visibleTabs;
   }
@@ -197,12 +203,18 @@
     const tabBtns = Array.from(document.querySelectorAll("#tabsContainer .tab-btn"));
     const divider = document.querySelector("#tabsContainer .tab-divider");
     const lockedCard = document.getElementById("lockedNoticeCard");
+    const openVisBtn = document.getElementById("openVisibilityBtn");
+    const showAsHost = isHostUnlocked && !isPreviewingStudent;
     let anyLabVisible = false;
+
+    if (openVisBtn) {
+      openVisBtn.textContent = `🎛️ 關卡開關 (${visibleSet.size}/${tabBtns.length})`;
+    }
 
     tabBtns.forEach(btn => {
       const tid = btn.dataset.tab;
       const isOpen = visibleSet.has(tid);
-      if (isHostUnlocked) {
+      if (showAsHost) {
         btn.style.display = "";
         btn.classList.toggle("host-hidden-tab", !isOpen);
         if (LAB_TAB_IDS.includes(tid)) anyLabVisible = true;
@@ -214,10 +226,10 @@
     });
 
     if (divider) {
-      divider.style.display = (isHostUnlocked || anyLabVisible) ? "" : "none";
+      divider.style.display = (showAsHost || anyLabVisible) ? "" : "none";
     }
 
-    if (!isHostUnlocked) {
+    if (!showAsHost) {
       const openBtns = tabBtns.filter(b => visibleSet.has(b.dataset.tab));
       const activeBtn = document.querySelector("#tabsContainer .tab-btn.active");
       if (openBtns.length === 0) {
@@ -1220,11 +1232,13 @@
 
     document.getElementById("btnApplyVisibility")?.addEventListener("click", async () => {
       const checked = Array.from(visList.querySelectorAll("input[type='checkbox']:checked")).map(i => i.value);
+      const previewChk = document.getElementById("chkPreviewStudent");
+      isPreviewingStudent = !!(previewChk && previewChk.checked);
       currentVisibleTabs = checked;
       applyVisibility();
       visModal.classList.add("hidden");
       await postItem("host_visibility", { visibleTabs: checked });
-      showToast(`已同步全場：目前開放 ${checked.length} 個互動關卡！`);
+      showToast(`已同步全場：目前對學員開放 ${checked.length} 個互動關卡！`);
     });
 
     const promptHostUnlock = () => {
