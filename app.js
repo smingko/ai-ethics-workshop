@@ -163,15 +163,78 @@
     showToast("已送出至互動牆（單機展示模式）");
   }
 
-  // 講師解鎖狀態（改用 sessionStorage + 熱鍵/連點密碼解鎖，網址列完全不留痕跡）
+  // 講師解鎖狀態（支援 ?host=1 自動解鎖並立刻抹除網址參數不曝光，亦支援熱鍵 Ctrl+Shift+H / 連點徽章 5 下）
   const SESSION_HOST_KEY = "ai_ethics_host_unlocked_v1";
   const HOST_PASSCODE = String((window.WORKSHOP_CONFIG && window.WORKSHOP_CONFIG.hostPasscode) || "2026");
-  let isHostUnlocked = sessionStorage.getItem(SESSION_HOST_KEY) === "1";
+  const ALL_TAB_IDS = [
+    "warmup", "oceans", "failure_card", "detective", "labels", "prompt_review", "dark_disclosure", "closing",
+    "lab_fiction", "lab_bias", "lab_prompt", "lab_appcheck", "lab_privacy"
+  ];
+  const LAB_TAB_IDS = ["lab_fiction", "lab_bias", "lab_prompt", "lab_appcheck", "lab_privacy"];
+  const TRACK_A_TAB_IDS = ["oceans", "failure_card", "labels", "prompt_review", "dark_disclosure", "closing"];
 
-  // 若網址不小心帶了 ?host=1，立即從網址列抹除避免分享畫面曝光
-  if (window.location.search.includes("host=")) {
-    const cleanUrl = window.location.origin + window.location.pathname;
+  const urlParamsInit = new URLSearchParams(window.location.search);
+  if (urlParamsInit.get("host") === "1") {
+    sessionStorage.setItem(SESSION_HOST_KEY, "1");
+    // 立刻從網址列抹除 ?host=1，避免分享畫面曝光
+    urlParamsInit.delete("host");
+    const qs = urlParamsInit.toString();
+    const cleanUrl = window.location.origin + window.location.pathname + (qs ? "?" + qs : "");
     try { window.history.replaceState({}, "", cleanUrl); } catch (e) {}
+  }
+  let isHostUnlocked = sessionStorage.getItem(SESSION_HOST_KEY) === "1";
+  let currentVisibleTabs = null; // null 代表尚未設定（預設全開），陣列代表講師指定開放清單
+
+  function getLatestVisibleTabs() {
+    const visEvents = items.filter(x => x.activity === "host_visibility" && x.payload && Array.isArray(x.payload.visibleTabs));
+    if (!visEvents.length) return null;
+    return visEvents[visEvents.length - 1].payload.visibleTabs;
+  }
+
+  function applyVisibility() {
+    const visibleSet = new Set(currentVisibleTabs === null ? ALL_TAB_IDS : currentVisibleTabs);
+    const tabBtns = Array.from(document.querySelectorAll("#tabsContainer .tab-btn"));
+    const divider = document.querySelector("#tabsContainer .tab-divider");
+    const lockedCard = document.getElementById("lockedNoticeCard");
+    let anyLabVisible = false;
+
+    tabBtns.forEach(btn => {
+      const tid = btn.dataset.tab;
+      const isOpen = visibleSet.has(tid);
+      if (isHostUnlocked) {
+        btn.style.display = "";
+        btn.classList.toggle("host-hidden-tab", !isOpen);
+        if (LAB_TAB_IDS.includes(tid)) anyLabVisible = true;
+      } else {
+        btn.classList.remove("host-hidden-tab");
+        btn.style.display = isOpen ? "" : "none";
+        if (isOpen && LAB_TAB_IDS.includes(tid)) anyLabVisible = true;
+      }
+    });
+
+    if (divider) {
+      divider.style.display = (isHostUnlocked || anyLabVisible) ? "" : "none";
+    }
+
+    if (!isHostUnlocked) {
+      const openBtns = tabBtns.filter(b => visibleSet.has(b.dataset.tab));
+      const activeBtn = document.querySelector("#tabsContainer .tab-btn.active");
+      if (openBtns.length === 0) {
+        document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+        if (lockedCard) lockedCard.classList.remove("hidden");
+      } else {
+        if (lockedCard) lockedCard.classList.add("hidden");
+        if (!activeBtn || !visibleSet.has(activeBtn.dataset.tab)) {
+          tabBtns.forEach(b => b.classList.remove("active"));
+          document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+          openBtns[0].classList.add("active");
+          const tp = document.getElementById("panel-" + openBtns[0].dataset.tab);
+          if (tp) tp.classList.add("active");
+        }
+      }
+    } else if (lockedCard) {
+      lockedCard.classList.add("hidden");
+    }
   }
 
   function updateSyncMeta() {
@@ -238,6 +301,8 @@
   }
 
   function renderAll() {
+    currentVisibleTabs = getLatestVisibleTabs();
+    applyVisibility();
     const likes = getLikeCounts();
 
     // --- 0. 暖身 ---
@@ -686,9 +751,12 @@
       }
     });
 
-    // 講師模式控制（網址列完全乾淨：熱鍵 Ctrl+Shift+H 或連點左上角徽章 5 下輸入密碼解鎖）
+    // 講師模式控制（?host=1 進入自動解鎖並抹除網址參數；或熱鍵 Ctrl+Shift+H / 連點徽章 5 下解鎖）
     const modal = document.getElementById("settingsModal");
     const openSettingsBtn = document.getElementById("openSettingsBtn");
+    const openVisBtn = document.getElementById("openVisibilityBtn");
+    const visModal = document.getElementById("visibilityModal");
+    const visList = document.getElementById("visCheckList");
     const syncStatusBtn = document.getElementById("syncStatusBtn");
     const brandBadge = document.querySelector(".brand-badge");
 
@@ -700,22 +768,62 @@
       modal.classList.remove("hidden");
     };
 
+    const renderVisCheckboxes = (selectedIds) => {
+      const sel = new Set(selectedIds === null ? ALL_TAB_IDS : selectedIds);
+      const btns = Array.from(document.querySelectorAll("#tabsContainer .tab-btn"));
+      visList.innerHTML = btns.map(b => {
+        const tid = b.dataset.tab;
+        const label = b.textContent.trim();
+        return `<label class="vis-check-item"><input type="checkbox" value="${escapeHtml(tid)}" ${sel.has(tid) ? "checked" : ""} /><span>${escapeHtml(label)}</span></label>`;
+      }).join("");
+    };
+
+    const openVisModal = () => {
+      if (!isHostUnlocked) return;
+      renderVisCheckboxes(currentVisibleTabs);
+      visModal.classList.remove("hidden");
+    };
+
     const applyHostUi = () => {
       if (isHostUnlocked) {
         presBtn.style.display = "";
         openSettingsBtn.style.display = "";
+        if (openVisBtn) openVisBtn.style.display = "";
         syncStatusBtn.style.cursor = "pointer";
         syncStatusBtn.removeAttribute("aria-disabled");
         syncStatusBtn.title = "檢視或設定即時同步連線";
       } else {
         presBtn.style.display = "none";
         openSettingsBtn.style.display = "none";
+        if (openVisBtn) openVisBtn.style.display = "none";
         syncStatusBtn.style.cursor = "default";
         syncStatusBtn.setAttribute("aria-disabled", "true");
         syncStatusBtn.title = "全場即時同步連線狀態";
       }
       updateSyncMeta();
+      applyVisibility();
     };
+
+    if (openVisBtn) openVisBtn.addEventListener("click", openVisModal);
+    document.getElementById("closeVisibilityBtn")?.addEventListener("click", () => visModal.classList.add("hidden"));
+    visModal?.addEventListener("click", (e) => { if (e.target === visModal) visModal.classList.add("hidden"); });
+
+    document.getElementById("btnVisAll")?.addEventListener("click", () => renderVisCheckboxes(ALL_TAB_IDS));
+    document.getElementById("btnVisNone")?.addEventListener("click", () => renderVisCheckboxes([]));
+    document.getElementById("btnVisTrackA")?.addEventListener("click", () => renderVisCheckboxes(TRACK_A_TAB_IDS));
+    document.getElementById("btnVisCurrentOnly")?.addEventListener("click", () => {
+      const cur = document.querySelector("#tabsContainer .tab-btn.active");
+      renderVisCheckboxes(cur ? [cur.dataset.tab] : []);
+    });
+
+    document.getElementById("btnApplyVisibility")?.addEventListener("click", async () => {
+      const checked = Array.from(visList.querySelectorAll("input[type='checkbox']:checked")).map(i => i.value);
+      currentVisibleTabs = checked;
+      applyVisibility();
+      visModal.classList.add("hidden");
+      await postItem("host_visibility", { visibleTabs: checked });
+      showToast(`已同步全場：目前開放 ${checked.length} 個互動關卡！`);
+    });
 
     const promptHostUnlock = () => {
       if (isHostUnlocked) {

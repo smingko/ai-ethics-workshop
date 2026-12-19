@@ -26,6 +26,10 @@
           <span id="syncStatusText">單機展示模式</span>
         </button>
 
+        <button id="openVisibilityBtn" class="pill-btn outline-btn" type="button" title="控制全場學員能看到哪些互動分頁">
+          🎛️ 關卡開關
+        </button>
+
         <button id="presenterToggleBtn" class="pill-btn outline-btn" type="button" title="隱藏填寫表單，放大結果牆供畫面分享">
           📺 投影牆模式
         </button>
@@ -513,7 +517,36 @@
       <div id="labPrivacyRoot"></div>
     </section>
 
+    <!-- 學員端：當講師暫時關閉全部關卡時顯示 -->
+    <section id="lockedNoticeCard" class="card locked-notice hidden">
+      <h2>⏳ 互動關卡準備中</h2>
+      <p>講師目前尚未開放互動分頁，請先跟著簡報畫面聽講；關卡一開放，這裡會自動出現！</p>
+    </section>
+
   </main>
+
+  <!-- 講師關卡顯示／隱藏控制彈窗 -->
+  <div id="visibilityModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="visModalTitle">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 id="visModalTitle">🎛️ 講師關卡顯示／隱藏控制（即時同步全場）</h3>
+        <button id="closeVisibilityBtn" class="icon-close" type="button" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="small-note">勾選要對「參加老師」開放的互動分頁。講師自己永遠看得到全部 13 個分頁（未開放給學員者會以虛線＋🔒標示）。</p>
+        <div class="vis-quick-bar">
+          <button id="btnVisCurrentOnly" type="button" class="mini-pill-btn accent">👁️ 只開目前分頁</button>
+          <button id="btnVisTrackA" type="button" class="mini-pill-btn">🎯 僅開 A 軌 6 關</button>
+          <button id="btnVisAll" type="button" class="mini-pill-btn">🔓 全部開放</button>
+          <button id="btnVisNone" type="button" class="mini-pill-btn danger">🔒 全部暫時隱藏</button>
+        </div>
+        <div id="visCheckList" class="vis-check-grid"></div>
+        <div class="modal-actions" style="margin-top:16px;">
+          <button id="btnApplyVisibility" type="button" class="action-btn teal-btn">💾 立即套用給全場學員</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- 講師設定與匯出彈窗 -->
   <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
